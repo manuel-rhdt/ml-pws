@@ -74,4 +74,4 @@ def train_model(model, layers, hidden_size, _run, epochs, device, lr, batch_size
 @ex.automain
 def my_main(_seed):
     torch.manual_seed(_seed)
-    train_model()
+    return train_model()
