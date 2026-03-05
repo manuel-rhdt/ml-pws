@@ -238,8 +238,8 @@ def smc_marginal_estimate(
     resamples = torch.stack([torch.tensor(pf.resamples, device=device) for pf in filters])
     return log_marginal, resamples[:, :, 1].sum(0) / total_size  # average resamples over batches
 
-
-def pws_estimate(
+# PWS core
+def pws_estimate( 
     model,
     t,
     N,

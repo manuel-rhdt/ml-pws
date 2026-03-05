@@ -4,7 +4,11 @@ import torch.nn.functional as F
 
 import lightning as L
 
+""" Learns a scalar score (f_\theta(s, x)) that is high for true paired trajectories ((s_i, x_i)) and low for mismatched pairs.
+# classification-style contrastive objective (InfoNCE-style) which gives a lower bound on mutual information. """
+
 class ScoringFunction(nn.Module):
+    """A simple convolutional network to compute a score for a pair of trajectories (s, x)."""
     def __init__(
         self,
         input_size: int,
@@ -59,8 +63,11 @@ class ScoringFunction(nn.Module):
 
 
 def info_nce_loss(
+        
     s: torch.Tensor, x: torch.Tensor, score_func, temperature=0.1, neg_examples=20
 ):
+    """Computes the InfoNCE loss for a batch of paired trajectories (s, x).
+    Train a score function f_theta(s,x) so true pairs score higher than mismatched (negative) pairs."""
     N, d = s.shape
     M = neg_examples  # number of negative examples
 
@@ -130,3 +137,4 @@ class ContrastiveEstimator(L.LightningModule):
     def configure_optimizers(self):
         optimizer = torch.optim.Adam(self.parameters(), lr=self.lr)
         return optimizer
+# Conclusion: this is the “neural MI estimator” route: estimate MI directly from paired trajectories by discrimination, rather than computing rate exactly from a known mechanistic model via PWS.

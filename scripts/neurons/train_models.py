@@ -72,6 +72,7 @@ INTERVAL_OVERLAP = INTERVAL_LENGTH // 2
 
 
 class NeuronDataSet(Dataset):
+    # Data loading from real recordings
     def __init__(
         self, filename, neurons=[0], intervals=None, delta_t=BIN_WIDTH, cnn=False
     ):
@@ -96,6 +97,7 @@ class NeuronDataSet(Dataset):
         return self.time_discretized_spikes(t1, t2)
 
     def time_discretized_spikes(self, t_start, t_end):
+        # The raw spike times are binned into time-discrete spike counts x and aligned with stimulus s
         grid = np.arange(t_start, t_end, self.delta_t)
 
         peak_times = self.data["peak_times"][:-2]
@@ -210,6 +212,7 @@ def get_training_intervals(data, interval_length, overlap=0):
 
 
 def train_model(dataset_path, model_spec: ModelSpec):
+    # End-to-end training loop.
     neurons = model_spec.neurons
     name = model_spec.name
     output_dir = model_spec.output_dir

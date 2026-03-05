@@ -6,6 +6,7 @@ from flax import nnx
 import optax
 from clu import metrics, metric_writers
 
+"""A training wrapper for ML_PWS models built in JAX/Flax."""
 
 @dataclass
 class CombinedModel(nnx.Module):
@@ -14,6 +15,7 @@ class CombinedModel(nnx.Module):
     backward: nnx.Module
 
     def importance_weight(self, s, x, reduction="sum"):
+        # Computes log‑weights for importance sampling.
         kl_div, preds = self.backward(s, x)
         logp_x_given_s = self.forward(preds, x)
         if reduction == "sum":
@@ -22,16 +24,19 @@ class CombinedModel(nnx.Module):
             return logp_x_given_s - kl_div
 
     def elbo(self, s, x, reduction="sum"):
+        # Vectorized ELBO over batches.
         inner = lambda mod, x: mod.importance_weight(x, reduction)
         state_axes = nnx.StateAxes({"default": 0, ...: None})
         return nnx.vmap(inner, in_axes=(state_axes, None, None), out_axes=1)(self, s, x)
 
     @nnx.jit
-    def conditional_probability(self, s, x):
+    def conditional_probability(self, s, x): # Returns (\log p_\theta(x \mid s)) from the forward model.
         return self.forward(s, x)
 
     @nnx.jit(static_argnames="N")
     def marginal_probability(self, x, N=2**10):
+        """Estimates \log p(x) using SMC with N particles. Returns log marginal estimates and effective sample size (ESS) statistics.
+        Equation: \log p(x) \approx \log \frac{1}{N} \sum_{i=1}^N w_i where w_i are importance weights from the backward model."""
         x = jnp.reshape(x, (-1, x.shape[-1]))
 
         def log_p(mod, x):
@@ -48,6 +53,18 @@ class CombinedModel(nnx.Module):
 
 
 class Trainer:
+    """ 
+    1) Forward model training:
+        Trains only the forward model (p_\theta(x \mid s))
+        Optimizes negative log likelihood
+        Uses cosine learning rate decay
+        Logs training + validation loss.
+
+    2) Backward model training:
+        Trains only the backward model (q_\phi(s \mid x))
+        Maximizes ELBO
+        Uses exponential learning rate decay
+        Logs ELBO (as negative loss)."""
     def __init__(self, model, s, x, val_s, val_x, logdir):
         self.s = s
         self.x = x

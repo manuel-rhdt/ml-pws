@@ -6,7 +6,7 @@ from flax import nnx
 
 class ARCell(nnx.Module):
     """
-    A JAX-based Autoregressive AR(p) cell.
+    A JAX-based Autoregressive AR(p) cell. # Performs a single AR(p) step, similar to an RNN cell.
     """
     def __init__(self, coefficients: jax.Array, noise_std: float, *, rngs: nnx.Rngs | None = None):
         """

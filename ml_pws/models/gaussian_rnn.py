@@ -3,8 +3,16 @@ import torch.nn as nn
 
 import lightning as L
 
+"""
+Gaussian RNNs for estimating mutual information via density estimation. The idea is to learn a Gaussian
+For what? classic Density_of_Events (DoE) estimator idea: train a conditional model and a marginal model,
+then subtract their log probabilities to estimate MI per time point or per trajectory.
+
+"""
+
 
 class GaussianRNN(nn.Module):
+    """ RNN that models p(x_t | x_{<t}) as a Gaussian distribution with mean and variance output by the RNN."""
     def __init__(self, features: int, hidden_size: int, num_layers: int = 1):
         super(GaussianRNN, self).__init__()
         self.hidden_dim = hidden_size
@@ -40,6 +48,7 @@ class GaussianRNN(nn.Module):
 
 
 class ConditionalGaussianRNN(GaussianRNN):
+    """ RNN that models p(x_t | s_t, x_{<t}) as a Gaussian distribution with mean and variance output by the RNN."""
     def __init__(
         self,
         input_features: int,
@@ -70,6 +79,7 @@ class ConditionalGaussianRNN(GaussianRNN):
         return mean.squeeze(-1), log_var.squeeze(-1)
 
     def log_p(self, s: torch.Tensor, x: torch.Tensor):
+        # computes the conditional log‑likelihood under the predicted Gaussian.
         mean, log_var = self(s, x)
         var = torch.exp(log_var)
         log_prob = -0.5 * (torch.log(2 * torch.pi * var) + (x - mean) ** 2 / var)
@@ -77,6 +87,8 @@ class ConditionalGaussianRNN(GaussianRNN):
 
 
 class DoeEstimator(L.LightningModule):
+    """Train both models and provide an MI estimate.
+    Baseline model implementations. """
     def __init__(self, input_dim, hidden_dim, num_layers=1, learning_rate=1e-3):
         super().__init__()
         self.lr = learning_rate
@@ -134,3 +146,11 @@ class DoeEstimator(L.LightningModule):
             mi = self.conditional_model.log_p(s, x) - self.marginal_model.log_p(x)
 
         return mi
+# Cnclusion: GaussianRNN models the marginal distribution - ConditionalGaussianRNN extends GaussianRNN (via inheritance) to model the conditional distribution.
+"""
+1) DoE (Benchmark): computes MI by directly subtracting log-likelihoods at each time point. 
+It's fast but can be biased if the Gaussian assumption doesn't fit the data well.
+
+2) ML-PWS (paper's method): learns a generative model (could also be an RNN), 
+then uses PWS to compute the information rate by importance sampling over trajectory space. This is exact (in principle) but requires extra machinery.
+"""

@@ -13,8 +13,10 @@ from clu import metric_writers
 
 from .variational_rnn import FlowRNNCell
 
+"""Sequential Monte Carlo (SMC) estimator for the marginal likelihood (p(x))."""
 
 def resample(key, logits, data):
+    # Resamples particles proportional to their weights (SMC resampling step).
     indices = jax.random.categorical(key, logits, shape=logits.shape)
 
     def shuffle(d):
@@ -28,6 +30,7 @@ def resample(key, logits, data):
 
 @struct.dataclass
 class SMCMetrics:
+    """Tracks metrics during SMC estimation, including effective sample size (ESS) and resampling flags at each time step."""
     t: int
     ess_values: jax.Array
     resampling_flags: jax.Array
@@ -51,6 +54,11 @@ class SMCMetrics:
 
 
 class SMCEstimator(nnx.Module):
+    """SMC estimator for marginal likelihood (p(x)) and conditional likelihood (p(x|s)).
+    The model consists of three components:
+    - input_cell: models p(s_t | s_{<t}, x_{<t})
+    - variational_cell: models q(epsilon_t | s_{\le t}, x_{<t}) (optional, for variational inference)
+    - output_cell: models p(x_t | s_{\le t}, x_{<t})"""
     def __init__(
         self,
         input_cell,
@@ -85,6 +93,7 @@ class SMCEstimator(nnx.Module):
         return self.output_cell(c3, s, x, generate=False)
 
     def elbo_loss(self, x: jax.Array):
+        # Computes the ELBO loss for training the variational cell-(q_\phi(s|x)). This is used in the backward model training.
         carry = self.initialize_carry(*x.shape)[2]
 
         state_axes = nnx.StateAxes({nnx.RngState: 0, ...: None})
@@ -109,6 +118,7 @@ class SMCEstimator(nnx.Module):
         return -jnp.mean(elbo), {"kl_div": kl_div, "log_cond": log_cond}
 
     def step(self, carry, x: jax.Array):
+        # Single SMC step for one time step across all particles. Updates the carry with new states and computes log probabilities.
         logits, log_marginal_estimate, (c1, c2, c3), metrics = carry
 
         n_particles = len(logits)
@@ -304,3 +314,10 @@ def estimate_mi(smc_estimator, val_s, val_x, *, n_particles=512):
         )
         dfs.append(df)
     return pl.concat(dfs)
+# Conclusion:
+"""
+    This module is the SMC engine that makes ML‑PWS possible:
+    Learn output model (p_\theta(x|s))
+    Optionally learn proposal (q_\phi(s|x))
+    Run SMC to integrate over input trajectories
+    Compute MI rate. """

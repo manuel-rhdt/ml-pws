@@ -4,8 +4,11 @@ import jax.numpy as jnp
 from flax import nnx
 from flax.nnx.transforms import iteration
 
+"""Models that predict the conditional distribution (p(x_t \mid s_{\le t}, x_{<t})) using RNNs or CNNs. 
+These are the JAX/Flax versions of the dynamics models that get combined with PWS to estimate mutual information."""
 
 def shift_right(x, axis=1):
+    # Causal shifting utility
     pad_widths = [(0, 0)] * len(x.shape)
     pad_widths[axis] = (1, 0)
     ind = [slice(None)] * len(x.shape)
@@ -14,6 +17,10 @@ def shift_right(x, axis=1):
 
 
 class PredictiveCell(nnx.Module):
+    """"An LSTM cell that models (p(x_t \mid s_t, x_{t-1})) as a Gaussian.
+        Input: current stimulus (s_t) and previous response (x_{t-1}).
+        Output:  log-probability of (x_t) under the predicted Gaussian.
+    """
     def __init__(self, hidden_size: int, rngs: nnx.Rngs):
         self.rngs = rngs
         self.features = nnx.Linear(2, hidden_size, rngs=rngs)
@@ -53,6 +60,12 @@ class PredictiveCell(nnx.Module):
 
 
 class PredictiveRnn(nnx.Module):
+
+    """" Wrapper that applies PredictiveCell across a time series using nnx.scan.
+        Takes full trajectories (s, x) as input
+        Scans over time, applying the LSTM cell autoregressively
+        Returns per-time-step log-probabilities (or samples if generate=True). """
+    
     def __init__(self, hidden_size: int, rngs: nnx.Rngs):
         self.cell = PredictiveCell(hidden_size, rngs)
 
@@ -91,6 +104,10 @@ class PredictiveRnn(nnx.Module):
 
 
 class ConvolutionalAutoregressiveModel(nnx.Module):
+    """  A CNN-based alternative to the LSTM for modeling (p(x \mid s)).
+    
+    
+    """
     def __init__(
         self, kernel_size: int, hidden_features: int, num_layers: int, rngs: nnx.Rngs
     ):

@@ -6,12 +6,28 @@ from jax import random
 import jax.numpy as jnp
 from flax import nnx
 
+""""
+Known Model (LogisticModel)        Learned Model (ML-PWS)
+         |                                  |
+         v                                  v
+ [Generate Data]  ----------------> [Train Neural Model]
+         |                                  |
+         v                                  v
+  [PWS with exact                   [PWS with learned
+   dynamics model]                    dynamics model]
+         |                                  |
+         v                                  v
+  Ground Truth MI  <--- Compare  --->  Estimated MI
+"""
 
 @dataclass
 class LogisticCell(nnx.Module):
     gain: float
     decay: float
     noise: float
+
+    """"If generate=True: sample (x_t) from the model (synthesis mode), return log-probability and sampled (x).
+    If generate=False: treat (x) as given, compute log-probability under the model (inference mode)."""
 
     def __call__(self, state, s: jax.Array, x: jax.Array, *, generate=False):
         key, x_prev = state

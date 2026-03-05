@@ -3,6 +3,8 @@ from jax import random
 import jax.numpy as jnp
 from flax import nnx
 
+""" Implements models for (q_\phi(s\mid x)), the variational 
+proposal used to sample latent input paths (s) given observations (x)."""
 
 def logistic_logpdf(x, mean, log_scale):
     z = (x - mean) * jnp.exp(-log_scale)

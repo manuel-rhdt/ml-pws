@@ -9,11 +9,25 @@ from scipy.stats import pearsonr
 
 import lightning as L
 
+""""implements a neural spike train model for estimating MI from neuronal recordings. It has three main components:
+1) StochasticHarmonicOscillator: a simple SDE model for generating synthetic data (s, x) where s is a stimulus and x is a spike train.
+
+2) ConditionalSpikeCNN: a convolutional neural network that models the conditional intensity function of the
+spike train given the stimulus. It takes as input the stimulus and the past spike train and outputs the log-intensity for each neuron at each time point.
+
+3) SpikeModel: a PyTorch Lightning module that wraps the ConditionalSpikeCNN and defines the
+training and validation steps, as well as the optimizer configuration. 
+
+The actual ML-PWS application to real neuronal data mentioned in the paper.
+"""
+
+
 TAU = 50e-3
 OMEGA_0 = 9.42
 DAMPING_COEFFICIENT = 1.0 / (2 * OMEGA_0 * TAU)
 
 class StochasticHarmonicOscillator(nn.Module):
+    # Generate stimulus trajectories (s(t)) using a second-order stochastic differential equation (SDE).
     noise_type = "scalar"
     sde_type = "ito"
 
@@ -47,6 +61,8 @@ class StochasticHarmonicOscillator(nn.Module):
 
 
 class ConditionalSpikeCNN(nn.Module):
+    """Learn the conditional distribution (p(x_t \mid s_{\le t}, x_{<t})) where (x_t) are spike counts.
+        It consumes stimulus plus past spikes and outputs log-intensity for Poisson spikes."""
     def __init__(self, n_neurons: int, hidden_size: int, num_layers: int = 1, kernel_size=10):
         super().__init__()
         self.hidden_dim = hidden_size
@@ -124,11 +140,17 @@ class ConditionalSpikeCNN(nn.Module):
 
 
 def shift_right(x):
+    """"Shift spike train by one time step and zero the first element.
+        Why: Ensures causality (zero for all negative time steps)—when predicting (x_t), the model sees only (x_{<t}), not (x_t) itself."""
     x = torch.roll(x, 1, dims=0)
     x[0].zero_()
     return x
 
+
 class SpikeModel(L.LightningModule):
+    """A PyTorch Lightning module that wraps the ConditionalSpikeCNN.
+    Predicts log-intensity given stimulus and past spikes, and trains using Poisson negative log-likelihood loss."""
+    
     def __init__(self, n_neurons: int, hidden_size: int, num_layers: int = 1, kernel_size=None, model_type='RNN'):
         super().__init__()
         self.save_hyperparameters()
@@ -169,6 +191,7 @@ class SpikeModel(L.LightningModule):
         return val_loss
 
     def configure_optimizers(self): # type: ignore
+        # Use Adam optimizer with a OneCycleLR scheduler.
         optimizer = torch.optim.Adam(self.parameters(), lr=1e-2, weight_decay=1e-4)
         total_steps = self.trainer.estimated_stepping_batches
         assert isinstance(total_steps, int)
@@ -181,3 +204,4 @@ class SpikeModel(L.LightningModule):
                 "frequency": 1
             }
         }
+# Conclusion: 

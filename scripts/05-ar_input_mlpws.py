@@ -132,6 +132,7 @@ def run_simulation(s, x, val_s, val_x, args, seed=0):
             args=args,
             rngs=rngs,
         )
+    # Comparison runner appears focused on the synthetic AR/logistic setup.
     elif args.estimator == "DoE":
         import lightning as L
         from torch.utils.data import DataLoader, TensorDataset
