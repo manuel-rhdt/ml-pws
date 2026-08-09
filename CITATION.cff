@@ -1,0 +1,33 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the paper below."
+title: "ML-PWS: Estimating the Mutual Information Between Experimental Time Series Using Neural Networks"
+abstract: >-
+  Estimation of mutual information rates between input and output trajectories by
+  learning a generative surrogate model from time-series data and applying Path Weight
+  Sampling to it, extending PWS to systems whose dynamics are not known analytically.
+authors:
+  - family-names: Reinhardt
+    given-names: Manuel
+  - family-names: Tkačik
+    given-names: Gašper
+  - family-names: ten Wolde
+    given-names: Pieter Rein
+license: MIT
+repository-code: "https://github.com/manuel-rhdt/ml-pws"
+type: software
+preferred-citation:
+  type: article
+  title: "ML-PWS: Estimating the Mutual Information Between Experimental Time Series Using Neural Networks"
+  authors:
+    - family-names: Reinhardt
+      given-names: Manuel
+    - family-names: Tkačik
+      given-names: Gašper
+    - family-names: ten Wolde
+      given-names: Pieter Rein
+  year: 2025
+  identifiers:
+    - type: other
+      value: "arXiv:2508.16509"
+      description: arXiv preprint (physics.bio-ph)
+  url: "https://arxiv.org/abs/2508.16509"

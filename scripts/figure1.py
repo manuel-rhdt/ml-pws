@@ -1,296 +1,389 @@
-from matplotlib.transforms import ScaledTranslation
-import polars as pl
-from matplotlib import pyplot as plt
-import matplotlib.gridspec as gridspec
-import numpy as np
+"""Figure 1 of the manuscript: method diagram plus three benchmark panels.
+
+    a  ML-PWS schematic (exported from scripts/ml-pws-diagram.drawio)
+    b  MI vs. alpha  (signal-to-noise) on the nonlinear model
+    c  MI vs. beta   (nonlinearity)    on the nonlinear model
+    d  MI vs. amount of training data  on the latent-factor model
+
+Inputs are the committed result JSONs under experiments/; nothing is recomputed.
+A missing input is a hard error -- silently dropping it would produce a figure with
+curves quietly absent, which is indistinguishable from a real result.
+
+Usage:
+    python scripts/figure1.py [--experiments-dir experiments] [--out-dir reports/figures]
+"""
+
+import argparse
 import json
+import warnings
 from pathlib import Path
 
+import matplotlib.gridspec as gridspec
+import matplotlib.image as mpimg
+import numpy as np
+import polars as pl
+from matplotlib import pyplot as plt
+from matplotlib.lines import Line2D
 
-def load_sample_trajectories():
-    return {
-        "s_traj": pl.read_csv("data/example_traj_s.csv"),
-        "x_traj": pl.read_csv("data/example_traj_x.csv"),
-    }
+ESTIMATOR_STYLES = {
+    # black, solid, no marker, slightly thicker
+    "PWS": dict(
+        color="black",
+        linestyle="-",
+        marker="None",
+        linewidth=2.0,
+        label="ground truth",
+        zorder=10,
+    ),
+    # prominent color, solid, marked
+    "ML-PWS": dict(
+        color="#EE7733", linestyle="-", marker="o", linewidth=1.5, label="ML-PWS"
+    ),
+    # neutral, dashed
+    "Gaussian": dict(
+        color="#666666", linestyle="--", marker="None", linewidth=1.5, label="Gaussian"
+    ),
+    # distinct color, solid
+    "DoE": dict(color="#009988", linestyle="-", marker="D", linewidth=1.5, label="DoE"),
+    # Contrastive group — same color, varied markers
+    "InfoNCE": dict(
+        color="#33BBEE", linestyle="-", marker="^", linewidth=1.0, label="InfoNCE"
+    ),
+    "MINE": dict(
+        color="#33BBEE", linestyle="-", marker="v", linewidth=1.0, label="MINE"
+    ),
+    "SMILE": dict(
+        color="#33BBEE", linestyle="-", marker="<", linewidth=1.0, label="SMILE"
+    ),
+}
 
 
-def load_trajectory_data():
-    """Load data for trajectory length comparison."""
-    return {
-        "ground_truth": pl.read_csv("experiments/pws/result.csv"),
-        "mlpws_result": pl.read_csv("experiments/mlpws/result.csv"),
-        "doe_result": pl.read_csv("experiments/doe/result.csv"),
-        "infonce_result": pl.read_csv("experiments/infonce/result.csv"),
-    }
-
-
-def load_gain_sweep_data():
-    """Load and process gain sweep data."""
-    result_dir = Path("experiments/gain_sweep01")
-    data = []
-    for p in result_dir.glob("*"):
-        if not p.is_dir():
-            continue
-        with open(p / "parameters.json", "r") as file:
-            params = json.load(file)
-        result_path = p / "result.csv"
-        result = pl.read_csv(result_path)
-        data.append(
-            {
-                "gain": params["gain"],
-                "estimator": params["estimator"],
-                "MI": result["mean"][-1],
-                "sample_size": params["num_pairs"],
-                "result_path": params["result_path"],
-            }
+def load_mi_result(f):
+    with open(f) as fo:
+        jo = json.load(fo)
+        data = {}
+        for estimator, result in jo["mi"].items():
+            new_item = {"T": 1 + np.arange(len(result)), "MI (nats)": result}
+            data[estimator] = new_item
+        for estimator, result in jo["conditional_entropy"].items():
+            data[estimator]["conditional_entropy"] = result
+        for estimator, result in jo["marginal_entropy"].items():
+            data[estimator]["marginal_entropy"] = result
+        dfs = []
+        for est, d in data.items():
+            dfs.append(pl.DataFrame(d).with_columns(pl.lit(est).alias("Estimator")))
+        return pl.concat(dfs).with_columns(
+            pl.lit(v).alias(k) for k, v in jo["dataset_attrs"].items()
         )
-    data = pl.DataFrame(data)
 
-    return {
-        "ground_truth": data.filter(pl.col("estimator") == "PWS").sort("gain"),
-        "ml_pws": data.filter(pl.col("estimator") == "ML-PWS").sort("gain"),
-        "gaussian1": data.filter(
-            (pl.col("estimator") == "Gaussian") & (pl.col("sample_size") == 1000)
-        ).sort("gain"),
-        "gaussian2": data.filter(
-            (pl.col("estimator") == "Gaussian") & (pl.col("sample_size") == 100000)
-        ).sort("gain"),
-    }
+
+def load_mi_result_contrastive(f):
+    with open(f) as fo:
+        jo = json.load(fo)
+        row = {}
+        for estimator, result in jo["mi"].items():
+            c = np.array(result["curves"])
+            row[estimator] = [np.nanmax(c)]
+        return pl.DataFrame(row).unpivot(
+            variable_name="Estimator", value_name="MI (nats)"
+        )
+
+
+LATENT_FACTOR_N = [20, 50, 100, 200, 500, 1000, 2000, 5000]
+NONLINEAR_ALPHA = [0.1] + [x * 0.5 for x in range(1, 21)]
+NONLINEAR_BETA = [0.1] + list(range(1, 21))
+
+
+def load_latent_factor_data(experiments_dir: Path, missing: list[Path]):
+    variants = ["contrastive", "rank0", "rank1"]
+    results = []
+    results_contrastive = []
+    for N in LATENT_FACTOR_N:
+        for v in variants:
+            path = experiments_dir / f"latent_factor_{v}" / f"latent_factor_N{N}.json"
+            if not path.is_file():
+                missing.append(path)
+                continue
+            if v != "contrastive":
+                rank = 1 if v == "rank1" else 0
+                results.append(load_mi_result(path).with_columns(rank=rank))
+            else:
+                results_contrastive.append(
+                    load_mi_result_contrastive(path).with_columns(n_train=N)
+                )
+    if missing:
+        return None, None
+    return pl.concat(results), pl.concat(results_contrastive)
+
+
+def _load_nonlinear_sweep(experiments_dir: Path, missing: list[Path], param: str, values):
+    """Load the nonlinear-model sweep over ``param`` (``alpha`` or ``beta``)."""
+    df = pl.DataFrame()
+    df_contrastive = pl.DataFrame()
+    for value in values:
+        name = f"nonlinear_{param}{float(value):.1f}.json"
+        f1 = experiments_dir / "nonlinear_model" / name
+        f2 = experiments_dir / "nonlinear_model_contrastive" / name
+        for path in (f1, f2):
+            if not path.is_file():
+                missing.append(path)
+        if missing:
+            continue
+        df = pl.concat((df, load_mi_result(f1)))
+        df_contrastive = pl.concat((
+            df_contrastive,
+            load_mi_result_contrastive(f2).with_columns(**{param: float(value)}),
+        ))
+    if missing:
+        return None, None
+    return df, df_contrastive
+
+
+def load_alpha_data(experiments_dir: Path, missing: list[Path]):
+    return _load_nonlinear_sweep(experiments_dir, missing, "alpha", NONLINEAR_ALPHA)
+
+
+def load_beta_data(experiments_dir: Path, missing: list[Path]):
+    return _load_nonlinear_sweep(experiments_dir, missing, "beta", NONLINEAR_BETA)
+
+
+def plot_equations(ax):
+    ax.axis("off")
+    lines = [
+        # Nonlinear model (panels b, c)
+        (r"Nonlinear model (b, c):", "header"),
+        (r"$X(t) = \alpha f_\beta(S(t)) + \rho X(t-1) + \vartheta \eta(t)$", "eq"),
+        # Latent factor model (panel d)
+        (r"Latent factor model (d):", "header"),
+        (r"$Z(t+1) = e^{-1/\tau_z} Z(t) + \sqrt{1-e^{-2/\tau_z}}\,\eta_z(t)$", "eq"),
+        (
+            r"$X_i(t) = \beta S(t) + \ell\,e^{\alpha S(t)} Z(t) + \sigma\varepsilon_i(t)$",
+            "eq",
+        ),
+    ]
+    y = 0.95
+    for text, kind in lines:
+        if kind == "header":
+            ax.text(
+                0.05,
+                y,
+                text,
+                transform=ax.transAxes,
+                fontsize=8,
+                va="top",
+                ha="left",
+                style="italic",
+            )
+            y -= 0.08
+        else:
+            ax.text(
+                0.5, y, text, transform=ax.transAxes, fontsize=8, va="top", ha="center"
+            )
+            y -= 0.15
+        if kind == "eq":
+            y -= 0.02  # extra gap between equation blocks
+
+
+FIGURE_FONT = "Noto Sans"
 
 
 def setup_plot_style():
-    """Configure the plot style."""
+    """Configure the plot style.
+
+    The published figure uses Noto Sans. Matplotlib substitutes silently when a font
+    is missing, so the absence is reported here -- otherwise the figure simply comes
+    out in a different typeface with no indication that it differs from the paper.
+    """
+    from matplotlib import font_manager
+
+    available = {f.name for f in font_manager.fontManager.ttflist}
+    if FIGURE_FONT not in available:
+        warnings.warn(
+            f"font {FIGURE_FONT!r} is not installed; matplotlib will substitute a "
+            f"default and the figure will not match the published typeface. "
+            f"Install it (Debian/Ubuntu: fonts-noto; conda: conda install -c conda-forge "
+            f"font-ttf-noto) to reproduce the paper exactly.",
+            stacklevel=2,
+        )
+
     plt.style.use("seaborn-v0_8-paper")
     plt.rcParams.update(
         {
+            "font.family": FIGURE_FONT,
+            "mathtext.fontset": "stixsans",
             "font.size": 8,
-            "lines.markersize": 6,
+            "lines.markersize": 4,
             "lines.markeredgewidth": 0.0,
-            "legend.handlelength": 1.0,
+            "legend.handlelength": 2.0,
             "legend.handletextpad": 0.5,
         }
     )
-    return 510 / 72, 160 / 72  # width, height
+    return 510 / 72, 250 / 72  # width, height
 
 
-def plot_sample_trajectories(axs, data):
-    test_s = data["s_traj"]["s"]
-    time = data["s_traj"]["time"]
-    axs[0, 0].plot(time, test_s, color="#008F00")
-    axs[0, 0].text(
-        0.05,
-        0.95,
-        "$s(t)$",
-        fontsize=8,
-        transform=axs[0, 0].transAxes,
-        verticalalignment="top",
-        color="#008F00",
-    )
-    axs[0, 0].set_yticks([-2, 0, 2])
-    axs[0, 0].set_ylim(-3, 3)
-    for i in [0, 1]:
-        axs[0, i].set_xticklabels([])
-        axs[i, 1].set_yticklabels([])
-        axs[1, i].set_xlabel("$t$")
-    for ax in axs.reshape(-1):
-        ax.grid(visible=True)
-        ax.set_xlim(1, 50)
-        ax.tick_params(axis="both", which="major", pad=3)
-    for gain, coord in zip([0.1, 1.0, 10.0], [(0, 1), (1, 0), (1, 1)]):
-        axs[coord].text(
-            0.05,
-            0.95,
-            f"$x(t)$",
-            transform=axs[coord].transAxes,
-            fontsize=8,
-            verticalalignment="top",
-            horizontalalignment="left",
-            color="#0096FF",
-        )
-        axs[coord].text(
-            0.98,
-            0.95,
-            f"$g = {gain}$",
-            transform=axs[coord].transAxes,
-            fontsize=8,
-            verticalalignment="top",
-            horizontalalignment="right",
-        )
-        x_traj = data["x_traj"].filter(pl.col("gain") == gain)
-        axs[coord].plot(time, x_traj["mean"], color="#0096FF")
-        axs[coord].fill_between(
-            time, x_traj["q10"], x_traj["q90"], alpha=0.25, color="#0096FF"
-        )
-        axs[coord].set_ylim(-0.3, 1.9)
+def plot_alpha(ax, df, df_contrastive):
+    for (est,), group in df.filter(pl.col("T") == 30).group_by(
+        "Estimator", maintain_order=True
+    ):
+        ax.plot(group["alpha"], group["MI (nats)"] / np.log(2), **ESTIMATOR_STYLES[est])
+
+    for (est,), group in df_contrastive.group_by("Estimator", maintain_order=True):
+        ax.plot(group["alpha"], group["MI (nats)"] / np.log(2), **ESTIMATOR_STYLES[est])
+
+    ax.set_ylim(0, None)
+    ax.set_xlabel("$\\alpha$ (signal-to-noise ratio)")
+    ax.set_ylabel("MI (bit)")
+    ax.grid()
 
 
-def plot_trajectory_comparison(ax, data):
-    """Plot trajectory length comparison (right subplot)."""
-    colors = plt.get_cmap("Dark2").colors
-    ax.set_prop_cycle(plt.cycler(color=colors))
+def plot_beta(ax, df, df_contrastive):
+    # maintain_order: without it polars returns groups in a nondeterministic order, so
+    # the estimator curves are drawn in a different z-order on each run and the figure
+    # is not byte-reproducible. The other two panels already pass it.
+    for (est, _), group in df.filter((pl.col("T") == 30)).group_by(
+        ["Estimator", "T"], maintain_order=True
+    ):
+        g = group.sort("beta")
+        ax.plot(g["beta"], g["MI (nats)"] / np.log(2), **ESTIMATOR_STYLES[est])
 
-    # Plot ground truth
-    ax.plot(
-        data["ground_truth"]["step"] + 1,
-        data["ground_truth"]["mean"] / np.log(2),
-        label="ground truth (PWS)",
-        color="black",
-        zorder=3,
-    )
+    for (est,), group in df_contrastive.group_by(["Estimator"], maintain_order=True):
+        g = group.sort("beta")
+        ax.plot(g["beta"], g["MI (nats)"] / np.log(2), **ESTIMATOR_STYLES[est])
 
-    # Plot ML-PWS
-    ax.plot(
-        data["mlpws_result"]["step"],
-        data["mlpws_result"]["mean"] / np.log(2),
-        "*",
-        label="ML-PWS",
-        zorder=2,
-    )
+    ax.set_ylim(0, None)
 
-    # Plot DoE
-    ax.plot(
-        data["doe_result"]["step"],
-        data["doe_result"]["mean"] / np.log(2),
-        "^",
-        label="DoE",
-        zorder=1,
-    )
-
-    # Plot InfoNCE
-    ax.plot(
-        data["infonce_result"]["step"],
-        data["infonce_result"]["mean"] / np.log(2),
-        "x",
-        markeredgewidth=1.5,
-        label="InfoNCE",
-    )
-
-    # Add reference line and text
-    ax.axhline(np.log2(1000), color="#A6A3CE", linestyle="--", zorder=0)
-    ax.text(
-        1,
-        np.log2(1000) + 0.5,
-        "$\\log_2(N)$",
-        horizontalalignment="left",
-        verticalalignment="bottom",
-        color="#5B55A0",
-    )
-
-    # Configure axis
-    ax.legend(frameon=False)
-    ax.set_xlabel("trajectory length")
-    ax.set_ylabel("mutual information (bit)")
-    ax.set_xlim(0, 50)
-    ax.set_ylim(0)
+    ax.set_xlabel("$\\beta$ (nonlinearity)")
+    ax.set_ylabel("MI (bit)")
+    ax.grid()
 
 
-def plot_gain_comparison(ax, data):
-    """Plot gain comparison (left subplot)."""
-    colors = plt.get_cmap("Dark2").colors
-    labels = ["ground truth (PWS)", "ML-PWS", "Gaussian I", "Gaussian II"]
-    formats = ["-", "*", ":", "--"]
-    datasets = [
-        data["ground_truth"],
-        data["ml_pws"],
-        data["gaussian1"],
-        data["gaussian2"],
-    ]
-    plot_colors = ["black", colors[0], colors[1], colors[1]]
+def plot_latent_factor(ax, df, df_contrastive):
+    for (est, rank), group in df.filter(pl.col("T") == 100).group_by(
+        ["Estimator", "rank"], maintain_order=True
+    ):
+        if est not in ESTIMATOR_STYLES or est == "Gaussian":
+            continue
+        g = group.sort("n_train")
+        style = dict(ESTIMATOR_STYLES[est])
+        if est == "PWS":
+            if rank == 0:
+                continue
+        else:
+            if rank == 0:
+                style["linestyle"] = "--"
+                style["label"] = str(style["label"]) + " - mean field"
+        ax.plot(g["n_train"], g["MI (nats)"] / np.log(2), **style)
 
+    for (est,), group in df_contrastive.group_by(["Estimator"], maintain_order=True):
+        g = group.sort("n_train")
+        ax.plot(g["n_train"], g["MI (nats)"] / np.log(2), **ESTIMATOR_STYLES[est])
+
+    ax.set_ylim(0, None)
     ax.set_xscale("log")
-    for label, df, fmt, c in zip(labels, datasets, formats, plot_colors):
-        ax.plot(df["gain"], df["MI"] / np.log(2), fmt, color=c, label=label)
+    ax.set_xlabel("training data")
+    ax.set_ylabel("MI (bit)")
+    ax.grid()
+    # The dashed curves are the misspecified mean-field variants of ML-PWS and DoE.
+    # Colour already identifies the estimator (both appear in the figure legend), so
+    # this only has to explain the linestyle -- hence a single neutral proxy handle.
+    ax.legend(
+        handles=[Line2D([], [], color="0.4", linestyle="--", linewidth=1.5)],
+        labels=["mean-field model"],
+        loc="best",
+        fontsize=7,
+        frameon=False,
+    )
 
-    ax.legend(frameon=False)
-    ax.set_ylabel("mutual information (bit)")
-    ax.set_xlabel("gain $\\gamma$")
-    ax.set_xlim(0.025, 20)
-    ax.set_ylim(0, 60)
 
+def main(argv=None):
+    """Build Figure 1 from the committed result JSONs."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--experiments-dir", type=Path, default=Path("experiments"),
+        help="Directory holding the result JSONs (default: experiments)",
+    )
+    parser.add_argument(
+        "--out-dir", type=Path, default=Path("reports/figures"),
+        help="Directory to write ml_pws_fig_1.{pdf,png} into (default: reports/figures)",
+    )
+    parser.add_argument(
+        "--diagram", type=Path, default=Path("reports/figures/ml-pws-diagram.png"),
+        help="Panel (a) image, exported from scripts/ml-pws-diagram.drawio "
+             "(default: reports/figures/ml-pws-diagram.png)",
+    )
+    args = parser.parse_args(argv)
+    diagram = args.diagram
 
-def main():
-    """Main function to create and save the figure."""
-    # Load data
-    sample_trajectory_data = load_sample_trajectories()
-    trajectory_data = load_trajectory_data()
-    gain_sweep_data = load_gain_sweep_data()
+    # Collect every missing input before failing, so one run tells the user
+    # everything they need to regenerate rather than one file at a time.
+    missing: list[Path] = []
+    df_alpha, df_alpha_contrastive = load_alpha_data(args.experiments_dir, missing)
+    df_beta, df_beta_contrastive = load_beta_data(args.experiments_dir, missing)
+    df_latent, df_latent_contrastive = load_latent_factor_data(args.experiments_dir, missing)
+    if not diagram.is_file():
+        missing.append(diagram)
+    if missing:
+        listing = "\n".join(f"  {p}" for p in missing)
+        raise SystemExit(
+            f"Cannot build Figure 1: {len(missing)} input(s) missing.\n{listing}\n\n"
+            f"Regenerate them with `make nonlinear-mi latent-factor-mi` (cluster job), "
+            f"or check that --experiments-dir points at the result tree."
+        )
+
+    args.out_dir.mkdir(parents=True, exist_ok=True)
 
     # Setup plot
     width, height = setup_plot_style()
-    fig = plt.figure(figsize=(width, height))
-    gs = gridspec.GridSpec(
-        1,
-        3,
-        figure=fig,
-        width_ratios=[1, 1, 1],
-        left=0.04,
-        right=0.98,
-        top=0.9,
-        bottom=0.25,
-        wspace=0.35,
-        hspace=0.0,
+    fig = plt.figure(figsize=(width, height), layout="constrained")
+    gs = gridspec.GridSpec(2, 3, figure=fig, width_ratios=[1.3, 1, 1])
+
+    ax_eq = fig.add_subplot(gs[:, 0])
+    ax_alpha = fig.add_subplot(gs[0, 1])
+    ax_beta = fig.add_subplot(gs[1, 1])
+    ax_latent = fig.add_subplot(gs[:, 2])
+
+    ax_eq.imshow(mpimg.imread(diagram))
+    ax_eq.axis("off")
+    plot_alpha(ax_alpha, df_alpha, df_alpha_contrastive)
+    plot_beta(ax_beta, df_beta, df_beta_contrastive)
+    plot_latent_factor(ax_latent, df_latent, df_latent_contrastive)
+
+    # Figure-level legend: collect all unique handles, sort by ESTIMATOR_STYLES order
+    label_order = {
+        style["label"]: i for i, style in enumerate(ESTIMATOR_STYLES.values())
+    }
+    seen = {}
+    for ax in [ax_alpha, ax_beta, ax_latent]:
+        for h, l in zip(*ax.get_legend_handles_labels()):
+            if l not in seen and l in label_order:
+                seen[l] = h
+    sorted_pairs = sorted(seen.items(), key=lambda x: label_order[x[0]])
+    fig.legend(
+        [h for _, h in sorted_pairs],
+        [l for l, _ in sorted_pairs],
+        ncols=4,
+        loc="outside upper center",
     )
 
-    gs_left = gridspec.GridSpecFromSubplotSpec(
-        2, 2, subplot_spec=gs[0, 0], wspace=0.1, hspace=0.1
-    )
-    ax11 = fig.add_subplot(gs_left[0, 0])
-    ax12 = fig.add_subplot(gs_left[0, 1])
-    ax21 = fig.add_subplot(gs_left[1, 0])
-    ax22 = fig.add_subplot(gs_left[1, 1])
-    axs_col1 = np.array([[ax11, ax12], [ax21, ax22]])
+    for ax, label in zip([ax_eq, ax_alpha, ax_beta, ax_latent], ["a", "b", "c", "d"]):
+        ax.text(
+            0.0,
+            1.01,
+            label,
+            transform=ax.transAxes,
+            fontsize=10,
+            va="bottom",
+            ha="left",
+            fontfamily=FIGURE_FONT,
+            weight="bold",
+        )
 
-    # ---- Column 2: single axis ----
-    ax_col2 = fig.add_subplot(gs[0, 1])
-
-    # ---- Column 3: single axis ----
-    ax_col3 = fig.add_subplot(gs[0, 2])
-
-    ax11.text(
-        0.0,
-        1.0,
-        "a",
-        transform=(
-            ax11.transAxes + ScaledTranslation(-0 / 72, 3 / 72, fig.dpi_scale_trans)
-        ),
-        fontsize=10,
-        va="bottom",
-        fontfamily="sans-serif",
-        weight="bold",
-    )
-    ax_col2.text(
-        0.0,
-        1.0,
-        "b",
-        transform=(
-            ax_col2.transAxes + ScaledTranslation(-0 / 72, 3 / 72, fig.dpi_scale_trans)
-        ),
-        fontsize=10,
-        va="bottom",
-        fontfamily="sans-serif",
-        weight="bold",
-    )
-    ax_col3.text(
-        0.0,
-        1.0,
-        "c",
-        transform=(
-            ax_col3.transAxes + ScaledTranslation(-0 / 72, 3 / 72, fig.dpi_scale_trans)
-        ),
-        fontsize=10,
-        va="bottom",
-        fontfamily="sans-serif",
-        weight="bold",
-    )
-
-    # Create plots
-    plot_sample_trajectories(axs_col1, sample_trajectory_data)
-    plot_gain_comparison(ax_col2, gain_sweep_data)
-    plot_trajectory_comparison(ax_col3, trajectory_data)
-
-    # Save figure
-    fig.savefig("reports/figures/ml_pws_fig_1.pdf")
-    fig.savefig("reports/figures/ml_pws_fig_1.png")
+    # dpi applies to the raster panel (a) inside the PDF; the PNG keeps the figure
+    # default, as in the published version.
+    for suffix, kwargs in (("pdf", {"dpi": 300}), ("png", {})):
+        path = args.out_dir / f"ml_pws_fig_1.{suffix}"
+        fig.savefig(path, **kwargs)
+        print(f"wrote {path}")
     return fig
 
 

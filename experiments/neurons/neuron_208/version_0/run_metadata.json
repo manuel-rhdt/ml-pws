@@ -1,0 +1,44 @@
+{
+    "schema_version": 1,
+    "name": "neuron_208",
+    "version": 0,
+    "output_dir": "experiments/neurons/neuron_208",
+    "neurons": [
+        208
+    ],
+    "model": {
+        "model_type": "CNN",
+        "hidden_size": 20,
+        "num_layers": 4,
+        "kernel_size": 8,
+        "dropout": 0.0,
+        "enc_layers": 1,
+        "enc_kernel_size": 20,
+        "interaction_rank": 32,
+        "lr": 0.001
+    },
+    "data": {
+        "dataset_path": "data/barmovie0113extended.data",
+        "pws_cutoff": 50000000.0,
+        "interval_overlap": 20000,
+        "val_fraction": 0.0,
+        "train_fraction": 1.0,
+        "train_subsample_seed": 0
+    },
+    "training": {
+        "max_epochs": 50,
+        "batch_size": 32
+    },
+    "splits": {
+        "n_train_intervals": 996,
+        "n_heldout_intervals": 0,
+        "n_rep_intervals": 136
+    },
+    "provenance": {
+        "timestamp": "2026-07-20T10:38:30+00:00",
+        "git_commit": null,
+        "git_dirty": true,
+        "backfilled": true,
+        "backfilled_from": "experiments/neurons/config.json"
+    }
+}

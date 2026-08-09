@@ -1,0 +1,25 @@
+{
+  "input": "data/echo_state_network/esn_sr1.0_in0.4_T20.h5",
+  "params": {
+    "estimators": [
+      "DoE",
+      "Gaussian",
+      "PWS",
+      "ML-PWS"
+    ],
+    "hidden_size": 512,
+    "num_layers": 2,
+    "n_epochs": 1000,
+    "batch_size": 256,
+    "learning_rate": 0.001,
+    "patience": 50,
+    "pws_particles": 8192,
+    "pws_batch_size": 64
+  },
+  "mi": {
+    "DoE": 18.712236404418945,
+    "Gaussian": 12.596771052618,
+    "PWS": 18.91917610168457,
+    "ML-PWS": 17.83733367919922
+  }
+}

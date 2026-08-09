@@ -1,0 +1,14 @@
+corr_every_n_epochs: 5
+dropout: 0.0
+enc_kernel_size: 20
+enc_layers: 1
+hidden_size: 20
+interaction_rank: 32
+kernel_size: 8
+lr: 0.001
+model_type: CNN
+n_neurons: 1
+n_states: 1
+num_layers: 4
+rank: 1
+rep_dataloader_idx: 1

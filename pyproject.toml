@@ -12,22 +12,40 @@ license = { text = "MIT" }
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "clu>=0.0.12",
-    "flax>=0.11.2",
-    "jax>=0.7.2",
+    "duckdb>=1.0",
+    "h5py>=3.11",
     "lightning>=2.5.5",
     "matplotlib>=3.10.6",
     "numpy>=2.0.2",
+    "pandas>=2.2",
     "polars>=1.33.1",
+    "pyyaml>=6.0",
+    "scikit-optimize>=0.10",
     "scipy>=1.16.2",
     "torch>=2.4.0",
-    "tqdm>=4.67.1",
     "torchsde>=0.2.5",
+    "tqdm>=4.67.1",
+    "zuko>=1.3",
 ]
+
+[project.optional-dependencies]
+# MPI is only needed to run the cluster entry points (train_models.py,
+# estimate_pws.py, channel_capacity.py) across ranks. Everything needed to rebuild
+# the paper's figures from committed results works without it, so it is kept out of
+# the default install -- mpi4py needs a working MPI toolchain to build.
+cluster = ["mpi4py>=4.0"]
+dev = ["pytest>=8.0", "nbstripout>=0.7"]
 
 [build-system]
 requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
-[tool.setuptools.packages]
-find = {}
+[tool.setuptools.packages.find]
+include = ["ml_pws*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# Keep the slow, data-dependent smoke test out of the default run; it needs the
+# neuron dataset and trains a model. Select it with `-m slow`.
+markers = ["slow: needs the neuron dataset and trains a model"]
+addopts = "-m 'not slow'"

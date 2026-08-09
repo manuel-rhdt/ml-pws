@@ -1,50 +1,44 @@
-# Smoke Tests
-
-## Quick Test for Neuron Scripts
-
-This directory contains a simple smoke test to verify that `scripts/neurons/train_models.py` and `scripts/neurons/estimate_pws.py` work correctly.
-
-### Usage
-
-Run from the project root:
+# Tests
 
 ```bash
-./tests/test_neurons_scripts.sh
+pip install -e ".[dev]"
+pytest                 # fast suite (~20 s), the default
+pytest -m slow         # neural-estimator benchmarks (minutes)
+./tests/test_neurons_scripts.sh   # end-to-end neuron pipeline; needs the dataset
 ```
 
-### What It Tests
+## What is here
 
-1. **Training** - Trains a minimal RNN model on neuron 0 (2 epochs, hidden_size=4)
-2. **PWS Estimation** - Runs PWS estimation with fast parameters (N=20, M=64, seq_len=15)
-3. **Output Validation** - Checks that outputs are created and have the expected structure
+| file | what it checks | speed |
+|---|---|---|
+| `test_pws_gaussian.py` | PWS recovers the **analytic** MI of a linear-Gaussian channel | fast |
+| `test_figures.py` | both paper figures rebuild from committed results; figure 1 is deterministic and fails loudly on missing inputs | fast |
+| `test_gaussian_mi.py` | MINE / SMILE / InfoNCE land near the analytic MI | `slow` |
+| `test_neurons_scripts.sh` | `make_config.py` → `train_models.py` → `ingest_models.py` run end to end | slow, needs data |
 
-### Expected Runtime
+`test_pws_gaussian.py` is the load-bearing one: it is the only test that checks an
+estimate against a value known in closed form, rather than checking that code runs.
 
-~1-2 minutes total
+## Marks
 
-### Requirements
+`slow` is deselected by default (see `addopts` in `pyproject.toml`) because those tests
+train neural estimators. CI runs the fast suite on every push and the slow suite on
+demand.
 
-- The neuron dataset must exist at: `/data/clusterusers/reinhardt/containerhome/ml-pws/data/barmovie0113extended.data`
-- Python environment with all dependencies installed (PyTorch, torchsde, mpi4py, etc.)
+## The shell smoke test
 
-### Test Parameters
+`test_neurons_scripts.sh` is not collected by pytest — it drives command-line entry
+points and writes to `tests/smoke_test_output/`, which is cleaned on each run.
 
-**Training (vs. production):**
-- Epochs: 2 (vs. 50)
-- Hidden size: 4 (vs. varies)
-- Num layers: 1 (vs. varies)
-- Single neuron only
+It requires the neuron dataset at `data/barmovie0113extended.data`, relative to the
+repository root (run the script from there). `estimate_pws.py` is deliberately not
+covered: it needs `pws_cutoff` in the training config and a `best.ckpt` symlink that
+`train_models.py` does not create.
 
-**PWS Estimation (vs. production):**
-- N: 20 trajectories (vs. 400)
-- M: 64 particles (vs. 2048)
-- seq_len: 15 timesteps (vs. 100)
+Reduced parameters versus production:
 
-### Output
-
-Test artifacts are written to `tests/smoke_test_output/`:
-- `models/test_neuron_0.pth` - Trained model checkpoint
-- `pws_result.json` - PWS estimation results
-- Config files
-
-This directory is cleaned and recreated on each test run.
+| | test | production |
+|---|---|---|
+| epochs | 5 | 50 |
+| hidden size | 8 | 20–256 |
+| neurons | 1 | 50 |

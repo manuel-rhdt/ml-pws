@@ -1,0 +1,44 @@
+{
+    "schema_version": 1,
+    "name": "neuron_123_frac0.25",
+    "version": 7,
+    "output_dir": "experiments/neurons_data_study/neuron_123_frac0.25",
+    "neurons": [
+        123
+    ],
+    "model": {
+        "model_type": "CNN",
+        "hidden_size": 20,
+        "num_layers": 4,
+        "kernel_size": 8,
+        "dropout": 0.0,
+        "enc_layers": 1,
+        "enc_kernel_size": 20,
+        "interaction_rank": 32,
+        "lr": 0.001,
+        "n_states": 1,
+        "rank": 1
+    },
+    "data": {
+        "dataset_path": "data/barmovie0113extended.data",
+        "pws_cutoff": 50000000.0,
+        "interval_overlap": 0,
+        "val_fraction": 0.15,
+        "train_fraction": 0.25,
+        "train_subsample_seed": 7
+    },
+    "training": {
+        "max_epochs": 50,
+        "batch_size": 32
+    },
+    "splits": {
+        "n_train_intervals": 111,
+        "n_heldout_intervals": 78,
+        "n_rep_intervals": 136
+    },
+    "provenance": {
+        "timestamp": "2026-07-28T15:00:01+00:00",
+        "git_commit": "9bda5a4bcaae56ceab78b82f76110ecb6e035c87",
+        "git_dirty": true
+    }
+}

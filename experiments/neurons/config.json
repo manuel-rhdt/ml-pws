@@ -1,0 +1,726 @@
+{
+    "dataset_path": "data/barmovie0113extended.data",
+    "model_path": "models",
+    "N": 5000,
+    "M": 256,
+    "seq_len": 100,
+    "pws_cutoff": 50000000.0,
+    "pws_warmup": 50,
+    "models": [
+        {
+            "neurons": [
+                226
+            ],
+            "name": "neuron_226",
+            "output_dir": "experiments/neurons/neuron_226",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                220
+            ],
+            "name": "neuron_220",
+            "output_dir": "experiments/neurons/neuron_220",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                219
+            ],
+            "name": "neuron_219",
+            "output_dir": "experiments/neurons/neuron_219",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                223
+            ],
+            "name": "neuron_223",
+            "output_dir": "experiments/neurons/neuron_223",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                201
+            ],
+            "name": "neuron_201",
+            "output_dir": "experiments/neurons/neuron_201",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                215
+            ],
+            "name": "neuron_215",
+            "output_dir": "experiments/neurons/neuron_215",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                214
+            ],
+            "name": "neuron_214",
+            "output_dir": "experiments/neurons/neuron_214",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                196
+            ],
+            "name": "neuron_196",
+            "output_dir": "experiments/neurons/neuron_196",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                225
+            ],
+            "name": "neuron_225",
+            "output_dir": "experiments/neurons/neuron_225",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                221
+            ],
+            "name": "neuron_221",
+            "output_dir": "experiments/neurons/neuron_221",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                172
+            ],
+            "name": "neuron_172",
+            "output_dir": "experiments/neurons/neuron_172",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                218
+            ],
+            "name": "neuron_218",
+            "output_dir": "experiments/neurons/neuron_218",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                209
+            ],
+            "name": "neuron_209",
+            "output_dir": "experiments/neurons/neuron_209",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                222
+            ],
+            "name": "neuron_222",
+            "output_dir": "experiments/neurons/neuron_222",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                208
+            ],
+            "name": "neuron_208",
+            "output_dir": "experiments/neurons/neuron_208",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                217
+            ],
+            "name": "neuron_217",
+            "output_dir": "experiments/neurons/neuron_217",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                227
+            ],
+            "name": "neuron_227",
+            "output_dir": "experiments/neurons/neuron_227",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                123
+            ],
+            "name": "neuron_123",
+            "output_dir": "experiments/neurons/neuron_123",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                155
+            ],
+            "name": "neuron_155",
+            "output_dir": "experiments/neurons/neuron_155",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                110
+            ],
+            "name": "neuron_110",
+            "output_dir": "experiments/neurons/neuron_110",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                135
+            ],
+            "name": "neuron_135",
+            "output_dir": "experiments/neurons/neuron_135",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                228
+            ],
+            "name": "neuron_228",
+            "output_dir": "experiments/neurons/neuron_228",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                76
+            ],
+            "name": "neuron_76",
+            "output_dir": "experiments/neurons/neuron_76",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                171
+            ],
+            "name": "neuron_171",
+            "output_dir": "experiments/neurons/neuron_171",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                211
+            ],
+            "name": "neuron_211",
+            "output_dir": "experiments/neurons/neuron_211",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                45
+            ],
+            "name": "neuron_45",
+            "output_dir": "experiments/neurons/neuron_45",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                165
+            ],
+            "name": "neuron_165",
+            "output_dir": "experiments/neurons/neuron_165",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                195
+            ],
+            "name": "neuron_195",
+            "output_dir": "experiments/neurons/neuron_195",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                210
+            ],
+            "name": "neuron_210",
+            "output_dir": "experiments/neurons/neuron_210",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                111
+            ],
+            "name": "neuron_111",
+            "output_dir": "experiments/neurons/neuron_111",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                204
+            ],
+            "name": "neuron_204",
+            "output_dir": "experiments/neurons/neuron_204",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                199
+            ],
+            "name": "neuron_199",
+            "output_dir": "experiments/neurons/neuron_199",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                193
+            ],
+            "name": "neuron_193",
+            "output_dir": "experiments/neurons/neuron_193",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                24
+            ],
+            "name": "neuron_24",
+            "output_dir": "experiments/neurons/neuron_24",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                207
+            ],
+            "name": "neuron_207",
+            "output_dir": "experiments/neurons/neuron_207",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                83
+            ],
+            "name": "neuron_83",
+            "output_dir": "experiments/neurons/neuron_83",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                100
+            ],
+            "name": "neuron_100",
+            "output_dir": "experiments/neurons/neuron_100",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                20
+            ],
+            "name": "neuron_20",
+            "output_dir": "experiments/neurons/neuron_20",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                169
+            ],
+            "name": "neuron_169",
+            "output_dir": "experiments/neurons/neuron_169",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                80
+            ],
+            "name": "neuron_80",
+            "output_dir": "experiments/neurons/neuron_80",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                185
+            ],
+            "name": "neuron_185",
+            "output_dir": "experiments/neurons/neuron_185",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                102
+            ],
+            "name": "neuron_102",
+            "output_dir": "experiments/neurons/neuron_102",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                78
+            ],
+            "name": "neuron_78",
+            "output_dir": "experiments/neurons/neuron_78",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                157
+            ],
+            "name": "neuron_157",
+            "output_dir": "experiments/neurons/neuron_157",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                213
+            ],
+            "name": "neuron_213",
+            "output_dir": "experiments/neurons/neuron_213",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                152
+            ],
+            "name": "neuron_152",
+            "output_dir": "experiments/neurons/neuron_152",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                216
+            ],
+            "name": "neuron_216",
+            "output_dir": "experiments/neurons/neuron_216",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                87
+            ],
+            "name": "neuron_87",
+            "output_dir": "experiments/neurons/neuron_87",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                120
+            ],
+            "name": "neuron_120",
+            "output_dir": "experiments/neurons/neuron_120",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                4
+            ],
+            "name": "neuron_4",
+            "output_dir": "experiments/neurons/neuron_4",
+            "hidden_size": 20,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "model_type": "CNN",
+            "version": 0,
+            "max_epochs": 50
+        },
+        {
+            "neurons": [
+                226,
+                220,
+                219,
+                223,
+                201,
+                215,
+                214,
+                196,
+                225,
+                221,
+                172,
+                218,
+                209,
+                222,
+                208,
+                217,
+                227,
+                123,
+                155,
+                110,
+                135,
+                228,
+                76,
+                171,
+                211,
+                45,
+                165,
+                195,
+                210,
+                111,
+                204,
+                199,
+                193,
+                24,
+                207,
+                83,
+                100,
+                20,
+                169,
+                80,
+                185,
+                102,
+                78,
+                157,
+                213,
+                152,
+                216,
+                87,
+                120,
+                4
+            ],
+            "name": "joint_neurons",
+            "output_dir": "experiments/neurons/joint_neurons",
+            "hidden_size": 128,
+            "num_layers": 4,
+            "kernel_size": 8,
+            "enc_layers": 1,
+            "enc_kernel_size": 20,
+            "model_type": "CNN",
+            "interaction_rank": 32,
+            "version": 0,
+            "max_epochs": 50
+        }
+    ]
+}

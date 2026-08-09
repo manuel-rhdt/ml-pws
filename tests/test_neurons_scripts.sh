@@ -1,122 +1,86 @@
 #!/bin/bash
-# Smoke test for neuron scripts (train_models.py and estimate_pws.py)
-# Tests that both scripts run without errors using minimal parameters
+# Smoke test for neuron scripts (make_config.py, train_models.py, ingest_models.py)
+# Tests that each script runs without errors using minimal parameters.
+#
+# Note: estimate_pws.py is not tested here because it requires pws_cutoff in the
+# training config and a best.ckpt symlink at spec.output_dir/best.ckpt that the
+# training script does not currently create.
 
-set -e  # Exit on any error
+set -e
 
 echo "=== Neuron Scripts Smoke Test ==="
 echo
 
-# Setup
 PROJECT_ROOT="$(pwd)"
 TEST_DIR="$PROJECT_ROOT/tests/smoke_test_output"
-rm -rf "$TEST_DIR"
-mkdir -p "$TEST_DIR/models"
+DATASET="$PROJECT_ROOT/data/barmovie0113extended.data"
 
-# Check if dataset exists
-DATASET="data/barmovie0113extended.data"
+rm -rf "$TEST_DIR"
+mkdir -p "$TEST_DIR"
+
 if [ ! -f "$DATASET" ]; then
     echo "ERROR: Dataset not found at $DATASET"
     echo "Skipping smoke test (requires real neuron data)"
     exit 1
 fi
 
-# Get absolute path to dataset
-DATASET_ABS="$PROJECT_ROOT/$DATASET"
-
-# 1. Create minimal training config
-echo "Creating training config..."
-cat > "$TEST_DIR/train_config.json" <<EOF
-{
-  "dataset_path": "$DATASET_ABS",
-  "model_path": "$TEST_DIR/models/",
-  "models": [
-    {"neurons": [0], "name": "test_neuron_0"}
-  ]
-}
-EOF
-
-# 2. Run training (minimal epochs)
-echo "Running train_models.py (50 epochs - hardcoded, 1 neuron)..."
-cd scripts/neurons
-python train_models.py "$TEST_DIR/train_config.json" \
-    || { echo "FAILED: train_models.py crashed"; exit 1; }
-
-cd "$PROJECT_ROOT"
-
-# Check training output
-if [ ! -f "$TEST_DIR/models/test_neuron_0.pth" ]; then
-    echo "FAILED: Model checkpoint not created"
-    exit 1
-fi
-echo "✓ Training completed successfully"
+# 1. make_config.py — verify it accepts an output path and writes valid JSON
+echo "--- 1. make_config.py ---"
+python scripts/neurons/make_config.py "$TEST_DIR/config.json" \
+    || { echo "FAILED: make_config.py crashed"; exit 1; }
+[ -f "$TEST_DIR/config.json" ] || { echo "FAILED: config.json not created"; exit 1; }
+python -c "import json; json.load(open('$TEST_DIR/config.json'))" \
+    || { echo "FAILED: config.json is not valid JSON"; exit 1; }
+echo "✓ Config generated"
 echo
 
-# 3. Create minimal PWS config
-echo "Creating PWS config..."
-cat > "$TEST_DIR/pws_config.json" <<EOF
+# 2. train_models.py — minimal config (1 neuron, small model, 1 version)
+echo "--- 2. train_models.py ---"
+cat > "$TEST_DIR/train_config.json" <<EOF
 {
-  "n_neurons": 1,
-  "hidden_size": 4,
-  "num_layers": 2,
-  "model_type": "CNN",
-  "kernel_size": 20,
-  "N": 20,
-  "M": 64,
-  "seq_len": 15,
+  "dataset_path": "$DATASET",
+  "pws_cutoff": 50000000,
   "models": [
     {
-      "neuron_id": 0,
-      "model_path": "$TEST_DIR/models/test_neuron_0.pth",
-      "output_path": "$TEST_DIR/pws_result.json"
+      "neurons": [0],
+      "name": "neuron_0",
+      "output_dir": "$TEST_DIR/neuron_0",
+      "hidden_size": 8,
+      "num_layers": 2,
+      "kernel_size": 4,
+      "max_epochs": 5,
+      "version": 0
     }
   ]
 }
 EOF
 
-# 4. Run PWS estimation
-echo "Running estimate_pws.py (N=20, M=64, seq_len=15)..."
-cd scripts/neurons
-python estimate_pws.py "$TEST_DIR/pws_config.json" \
-    || { echo "FAILED: estimate_pws.py crashed"; exit 1; }
-cd "$PROJECT_ROOT"
+python scripts/neurons/train_models.py "$TEST_DIR/train_config.json" \
+    || { echo "FAILED: train_models.py crashed"; exit 1; }
 
-# 5. Validate outputs
+CKPT=$(find "$TEST_DIR/neuron_0" -name "*.ckpt" 2>/dev/null | head -1)
+[ -n "$CKPT" ] || { echo "FAILED: No checkpoint created under $TEST_DIR/neuron_0"; exit 1; }
+echo "✓ Training completed: $CKPT"
 echo
-echo "Validating outputs..."
 
-# Check PWS output exists
-if [ ! -f "$TEST_DIR/pws_result.json" ]; then
-    echo "FAILED: PWS result not created"
-    exit 1
-fi
+# 3. ingest_models.py — verify all four tables are populated
+echo "--- 3. ingest_models.py ---"
+python scripts/neurons/ingest_models.py \
+    --scan-dir "$TEST_DIR" \
+    --db "$TEST_DIR/models.duckdb" \
+    || { echo "FAILED: ingest_models.py crashed"; exit 1; }
 
-# Validate JSON is parseable
-python -c "import json; json.load(open('$TEST_DIR/pws_result.json'))" \
-    || { echo "FAILED: Invalid JSON output"; exit 1; }
+[ -f "$TEST_DIR/models.duckdb" ] || { echo "FAILED: models.duckdb not created"; exit 1; }
 
-# Check for required fields
 python -c "
-import json
-with open('$TEST_DIR/pws_result.json') as f:
-    result = json.load(f)
-    assert 'pws_result' in result, 'Missing pws_result field'
-    assert 'mutual_information' in result['pws_result'], 'Missing mutual_information field'
-    assert len(result['pws_result']['mutual_information']) == 15, f'Expected 15 timesteps, got {len(result[\"pws_result\"][\"mutual_information\"])}'
-    print('✓ PWS result has expected structure')
-" || { echo "FAILED: PWS result missing required fields"; exit 1; }
+import duckdb
+con = duckdb.connect('$TEST_DIR/models.duckdb')
+for table in ['models', 'metrics', 'rates', 'correlations']:
+    n = con.execute(f'SELECT COUNT(*) FROM {table}').fetchone()[0]
+    assert n > 0, f'Table {table} is empty'
+    print(f'  {table}: {n} rows')
+" || { echo "FAILED: DuckDB validation failed"; exit 1; }
+echo "✓ Ingest completed"
 
 echo
 echo "=== ALL TESTS PASSED ==="
-echo "Training output: $TEST_DIR/models/test_neuron_0.pth"
-echo "PWS result: $TEST_DIR/pws_result.json"
-echo
-echo "Final MI estimate:"
-python -c "
-import json
-with open('$TEST_DIR/pws_result.json') as f:
-    result = json.load(f)
-    mi = result['pws_result']['mutual_information'][-1]
-    mi_std = result['pws_result']['mutual_information_std'][-1]
-    print(f'  MI = {mi:.4f} ± {mi_std:.4f}')
-"

@@ -2,17 +2,32 @@
 
 *.ckpt
 *.pth
-models/*
-notebooks/training_logs/
-workspace
-**/lightning_logs
-notebooks/checkpoints
-metrics/
 tests/smoke_test_output/
+experiments/archive
 
 # Don't track PBS logs
 *.ER
 *.OU
+pbs_logs/
+
+# PBS job ids -- scheduler bookkeeping, meaningless outside the machine that ran it
+*.jobid
+
+# Lightning per-epoch rate dumps. These are the ingest inputs for models.duckdb
+# (1928 files, ~125 MB); the database ships the aggregate instead. Recovering them
+# means re-running training.
+# Leading **/ matters: a pattern with a slash anywhere but the end is anchored to
+# this file's directory, so a bare `rates/epoch=*.csv` would only match at the root.
+**/rates/epoch=*.csv
+
+# DuckDB write-ahead log
+*.duckdb.wal
+
+# Jupyter checkpoint copies of source files
+.ipynb_checkpoints/
+
+# Scratch training run committed from a notebook
+notebooks/training_logs/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
@@ -103,3 +118,6 @@ target/
 
 # Mypy cache
 .mypy_cache/
+
+# No CI
+.github/
