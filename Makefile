@@ -302,6 +302,30 @@ CC_GRID_F0_VALUES   := 0.5000 3.2857 6.0714 8.8571 11.6429 14.4286 17.2143 20.00
 
 CC_GRID_DIR = experiments/neurons/joint_neurons/version_$(CC_VERSION)/channel_capacity_grid
 
+# Particle-count sweep at the stimulus used for the capacity marker in Fig. 2(c).
+# Match the grid run's N, T, and warmup and include its M=4096 for comparison.
+# Use the saved MI time series to extrapolate the 0.5 s-to-end rate in the figure.
+CC_OPTIMUM_SWEEP_STIMULUS ?= $(CC_GRID_DIR)/zeta_0.3728_f0_14.4286.json
+CC_OPTIMUM_SWEEP_M_VALUES ?= 2048 4096 8192 12288 16384 20480
+CC_OPTIMUM_SWEEP_JSON = experiments/neurons/joint_neurons/version_$(CC_VERSION)/pws_generative_convergence_grid_optimum.json
+
+CC_OPTIMUM_SWEEP_ARGS = --checkpoint $(JOINT_CKPT) \
+	--mode generative-convergence \
+	--channel-capacity-json $(abspath $(CC_OPTIMUM_SWEEP_STIMULUS)) \
+	--N 1000 --T 100 --warmup 50 \
+	--m-values $(CC_OPTIMUM_SWEEP_M_VALUES) \
+	--output $(abspath $(CC_OPTIMUM_SWEEP_JSON))
+
+.PHONY: channel-capacity-optimum-sweep pbs-channel-capacity-optimum-sweep
+channel-capacity-optimum-sweep: $(CC_OPTIMUM_SWEEP_STIMULUS)
+	python scripts/neurons/estimate_pws.py $(CC_OPTIMUM_SWEEP_ARGS)
+
+pbs-channel-capacity-optimum-sweep: $(CC_OPTIMUM_SWEEP_STIMULUS)
+	qsub \
+	  -N cc_optimum_sweep \
+	  -v SCRIPT_PATH=$(abspath scripts/neurons/estimate_pws.py),SCRIPT_ARGS="$(CC_OPTIMUM_SWEEP_ARGS)" \
+	  scripts/neurons/pbs_submit.sh
+
 CC_GRID_JOBIDS := $(foreach z,$(CC_GRID_ZETA_VALUES),$(foreach f,$(CC_GRID_F0_VALUES),$(CC_GRID_DIR)/zeta_$(z)_f0_$(f).jobid))
 
 $(CC_GRID_DIR)/zeta_%.jobid: experiments/neurons/config.json
