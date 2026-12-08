@@ -44,7 +44,7 @@ def resample(arr, indices):
 
 def resample_state(
     state: tuple,
-    batch_indices: torch.Tensor,
+    batch_indices: torch.Tensor | slice,
     particle_indices: torch.Tensor,
     batch_size: int,
     n_particles: int,
@@ -214,7 +214,10 @@ class ParticleFilter(nn.Module):
     @property
     def metrics(self) -> FilterMetrics:
         """Build a FilterMetrics snapshot from accumulated per-block lists."""
-        resamples_raw = torch.tensor(self.resamples)[:, 1].float()  # (n_blocks,) counts
+        # counts are ints on the CPU and device scalars on a GPU
+        resamples_raw = torch.stack(
+            [torch.as_tensor(count) for _, count in self.resamples]
+        ).float().cpu()  # (n_blocks,) counts
         resamples_frac = resamples_raw / self.batch_size             # fraction resampled
 
         def _stack_or_none(lst: list) -> torch.Tensor | None:
@@ -306,7 +309,17 @@ class ParticleFilter(nn.Module):
         Resamples stimulus, likelihood, and guide states for any batch element
         whose ESS falls below self.resample_criterion.  Resets the weights of
         resampled particles to the current normalised log-marginal estimate.
+
+        The two implementations draw from the same distribution.  The CPU one
+        touches only the batch elements that need it (less work and memory); the
+        other never makes the GPU wait for the host.
         """
+        if ess.device.type == "cpu":
+            self._resample_selected(n_end, ess)
+        else:
+            self._resample_fixed_shape(n_end, ess)
+
+    def _resample_selected(self, n_end: int, ess: torch.Tensor) -> None:
         batch_indices = torch.where(ess < self.resample_criterion)[0]
         if len(batch_indices) == 0:
             self.resamples.append((n_end, 0))
@@ -316,6 +329,34 @@ class ParticleFilter(nn.Module):
             logits=self.weights[batch_indices].detach()
         ).sample((self.n_particles,)).T  # (len(batch_indices), n_particles)
 
+        self._resample_states(batch_indices, indices)
+
+        current_log_marginal_est = self.log_marginals[-1][:, -1]  # (B,)
+        # Detach weights before indexed assignment: self.weights may have a grad_fn
+        # at this point, and we want to cut gradient flow through resampling anyway.
+        self.weights = self.weights.detach()
+        self.weights[batch_indices] = (
+            current_log_marginal_est[batch_indices].detach().unsqueeze(-1) - np.log(self.n_particles)
+        )
+        self.resamples.append((n_end, len(batch_indices)))
+
+    def _resample_fixed_shape(self, n_end: int, ess: torch.Tensor) -> None:
+        # No tensor here has a data-dependent shape, and nothing is read back.
+        needed = (ess < self.resample_criterion).unsqueeze(-1)  # (B, 1)
+        weights = self.weights.detach()
+        # Uniform weights for rows that are not resampled: their draws are discarded.
+        probs = F.softmax(weights.masked_fill(~needed, 0.0), dim=1)
+        drawn = torch.multinomial(probs, self.n_particles, replacement=True)
+        keep = torch.arange(self.n_particles, device=ess.device)
+        indices = torch.where(needed, drawn, keep)  # (B, P)
+
+        self._resample_states(slice(None), indices)
+
+        reset = self.log_marginals[-1][:, -1:].detach() - np.log(self.n_particles)
+        self.weights = torch.where(needed, reset, weights)
+        self.resamples.append((n_end, needed.sum()))
+
+    def _resample_states(self, batch_indices, indices: torch.Tensor) -> None:
         # Detach states before resampling: resample_state uses in-place indexing,
         # which requires plain tensors; and we intentionally cut gradient flow
         # through ancestor selection (the "ignore resampling" approximation).
@@ -334,15 +375,6 @@ class ParticleFilter(nn.Module):
             self.guide_state = resample_state(
                 self.guide_state, batch_indices, indices, self.batch_size, self.n_particles
             )
-
-        current_log_marginal_est = self.log_marginals[-1][:, -1]  # (B,)
-        # Detach weights before indexed assignment: self.weights may have a grad_fn
-        # at this point, and we want to cut gradient flow through resampling anyway.
-        self.weights = self.weights.detach()
-        self.weights[batch_indices] = (
-            current_log_marginal_est[batch_indices].detach().unsqueeze(-1) - np.log(self.n_particles)
-        )
-        self.resamples.append((n_end, len(batch_indices)))
 
     def forward(self, n_steps: int):
         """Advance the filter by n_steps time steps."""
