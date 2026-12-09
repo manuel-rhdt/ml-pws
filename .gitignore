@@ -118,6 +118,3 @@ target/
 
 # Mypy cache
 .mypy_cache/
-
-# No CI
-.github/

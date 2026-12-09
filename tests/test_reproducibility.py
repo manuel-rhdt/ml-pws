@@ -1,0 +1,64 @@
+"""Results reproduce from the published data.
+
+These checks need the files from the data bucket (`make pull-data`, which the tests
+fetch on demand), so they are deselected by default; CI runs them with `-m repro`.
+
+  * a generated dataset regenerates from its seed, to floating-point accuracy, so the
+    bucket copy is the dataset the code produces;
+  * the published checkpoints reproduce the recorded DoE estimates (deterministic: no
+    training, no sampling), which are the DoE column of the mixed-factor figure.
+
+Particle-filter estimates are Monte Carlo averages and are not compared here.
+"""
+
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+pytest.importorskip("fsspec")
+h5py = pytest.importorskip("h5py")
+
+from ml_pws.data.remote import ensure_local  # noqa: E402
+
+pytestmark = pytest.mark.repro
+
+ROOT = Path(__file__).resolve().parents[1]
+RESULTS = ROOT / "experiments" / "mixed_factor" / "clip5"
+# d = 20 covers every rank of the figure; d = 50 one rank (its dataset is 132 MB).
+DOE_CASES = [f"d20_rank{r}" for r in (0, 1, 2, 4, 5, 8)] + ["d50_rank5"]
+
+
+def _datasets(group):
+    for key, item in group.items():
+        if isinstance(item, h5py.Group):
+            yield from ((f"{key}/{k}", v) for k, v in _datasets(item))
+        else:
+            yield key, item
+
+
+def test_separable_dataset_regenerates(tmp_path):
+    """Same command as the Makefile rule for data/mixed_factor/separable_d20.h5."""
+    out = tmp_path / "separable_d20.h5"
+    subprocess.run(
+        [sys.executable, str(ROOT / "scripts/generate_mixed_factor_dataset.py"), "-o", str(out),
+         "--d", "20", "--n-train", "8", "--stim-variances", "1", "1", "1", "1", "1"],
+        cwd=ROOT, check=True, capture_output=True,
+    )
+    published = ensure_local("data/mixed_factor/separable_d20.h5", ROOT)
+    with h5py.File(published) as a, h5py.File(out) as b:
+        a_items, b_items = dict(_datasets(a)), dict(_datasets(b))
+        assert sorted(a_items) == sorted(b_items)
+        for key, ds in a_items.items():
+            np.testing.assert_allclose(b_items[key][()], ds[()], rtol=1e-4, atol=1e-4, err_msg=key)
+
+
+def test_doe_estimates_reproduce_from_checkpoints():
+    results = [f"experiments/mixed_factor/clip5/{case}.json" for case in DOE_CASES]
+    proc = subprocess.run(
+        [sys.executable, str(ROOT / "scripts/check_reproduction.py"), *results],
+        cwd=ROOT, capture_output=True, text=True,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
