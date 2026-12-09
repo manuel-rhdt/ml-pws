@@ -14,8 +14,9 @@ Layout (3 columns, left column split into 2 rows):
 A – PSTH of the best single-neuron model (experiment vs predicted).
 B – Data-data vs model-data correlation scatter for the joint model, epoch 49.
 C – Box plot: information rates of single-neuron models, the joint model's 1/M -> 0
-    extrapolated lower bound (pws_convergence.json), and channel capacity (best point
-    of the zeta x f0 grid search).
+    extrapolated lower bound (pws_convergence.json), and channel capacity (the
+    1/M -> 0 extrapolated rate at the best point of the zeta x f0 grid search,
+    pws_generative_convergence_grid_optimum.json).
 D – Optimal-stimulus (best grid point) SHO power spectrum overlaid with the
     experimental SHO spectrum.
 
@@ -24,11 +25,13 @@ Usage:
         [--db models.duckdb] \\
         [--data data/barmovie0113extended.data] \\
         [--cc-grid-dir experiments/neurons/joint_neurons/version_0/channel_capacity_grid] \\
+        [--cc-sweep experiments/neurons/joint_neurons/version_22/pws_generative_convergence_grid_optimum.json] \\
         [--pws-convergence experiments/neurons/joint_neurons/version_0/pws_convergence.json] \\
         [--out reports/figures/figure2.png]
 """
 
 import argparse
+import json
 import math
 from pathlib import Path
 
@@ -131,6 +134,24 @@ def sho_power_spectrum(
 def info_rate(t: np.ndarray, mi: np.ndarray, t_start: float = 0.5) -> float:
     i1 = np.searchsorted(t, t_start)
     return float((mi[-1] - mi[i1]) / (t[-1] - t[i1]))
+
+
+def capacity_extrapolated_rate(sweep_path: Path, t_start: float = 0.5) -> float:
+    """1/M -> 0 extrapolated channel-capacity rate (bits/s) at the grid optimum.
+
+    The grid search ranks stimuli with a single particle number, whose estimate is biased
+    upward at finite M (the best of many noisy grid points is biased further). The sweep
+    (`make channel-capacity-optimum-sweep`) re-evaluates the optimum on shared trials at
+    several M; MI(t) is extrapolated linearly in 1/M at every t, and the rate is read off
+    the extrapolated trajectory exactly as for every other rate in this figure.
+    """
+    data = json.loads(sweep_path.read_text())
+    m_values = np.asarray(data["M_values"], dtype=float)
+    res = data["results"]
+    t = np.asarray(res[str(int(m_values[0]))]["t"])
+    mi = np.stack([np.asarray(res[str(int(m))]["mutual_information"]) for m in m_values])
+    _, mi_inf = np.polyfit(1.0 / m_values, mi, 1)   # intercept per time point, nats
+    return info_rate(t, mi_inf * NATS_TO_BITS, t_start)
 
 
 def pws_lower_bound_rate(
@@ -354,6 +375,11 @@ def main():
              "(see channel_capacity_grid_figure.py)",
     )
     parser.add_argument(
+        "--cc-sweep", default="experiments/neurons/joint_neurons/version_22/pws_generative_convergence_grid_optimum.json",
+        help="M sweep at the grid optimum (channel-capacity-optimum-sweep); the capacity "
+             "marker is its 1/M -> 0 extrapolated rate",
+    )
+    parser.add_argument(
         "--pws-convergence", default="experiments/neurons/joint_neurons/version_0/pws_convergence.json",
         help="pws_convergence.json for the joint model's 1/M -> 0 extrapolated lower bound "
              "(see pws_convergence_figure.py)",
@@ -383,7 +409,7 @@ def main():
 
     zetas, f0s, rate_grid, _ = load_grid(Path(args.cc_grid_dir))
     best = np.unravel_index(np.nanargmax(rate_grid), rate_grid.shape)
-    cc_rate = float(rate_grid[best])
+    cc_rate = capacity_extrapolated_rate(Path(args.cc_sweep))
     opt_zeta, opt_f0 = zetas[best[1]], f0s[best[0]]
     opt_omega_0 = 2 * math.pi * opt_f0
     opt_tau = 1.0 / (2 * opt_zeta * opt_omega_0)

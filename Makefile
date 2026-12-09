@@ -638,11 +638,12 @@ reports/figures/ml-pws-diagram.png: scripts/ml-pws-diagram.drawio
 
 figure2: reports/figures/figure2.png
 
-reports/figures/figure2.png: models.duckdb data/barmovie0113extended.data
+reports/figures/figure2.png: models.duckdb data/barmovie0113extended.data $(CC_OPTIMUM_SWEEP_JSON)
 	python scripts/neurons/figure2.py \
 	  --db models.duckdb \
 	  --data data/barmovie0113extended.data \
 	  --cc-grid-dir $(CC_GRID_DIR) \
+	  --cc-sweep $(CC_OPTIMUM_SWEEP_JSON) \
 	  --pws-convergence $(CONVERGENCE_JSON) \
 	  --joint-version $(CC_VERSION) \
 	  --out reports/figures/figure2.png
