@@ -77,6 +77,7 @@ pytest                             # ~20 s
 | `reports/figures/data_study.*` | `make neurons-data-study-figure` | `scripts/neurons/data_study_figure.py` | `experiments/neurons_data_study/`¹ |
 | `reports/figures/neurons/poisson_assumption.pdf` | `make neurons-poisson-figure` | `scripts/neurons/poisson_assumption_figure.py` | `data/barmovie0113extended.data` |
 | `reports/figures/neurons/pws_convergence_v22.pdf` | `make neurons-pws-convergence-figure` | `scripts/neurons/pws_convergence_figure.py` | `experiments/neurons/joint_neurons/version_22/pws_convergence.json` |
+| `reports/figures/mixed_factor_estimates_vs_rank.*` | see script docstring (needs rhdt-mpl via `uv run --with`) | `scripts/mixed_factor_figure.py` | `experiments/mixed_factor/estimates_vs_rank.json` |
 
 ¹ Needs artifacts that are **not** committed — see [What is not in the repository](#what-is-not-in-the-repository).
 
