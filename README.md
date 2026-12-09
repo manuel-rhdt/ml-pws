@@ -69,17 +69,33 @@ pytest                             # ~1-2 min
 
 `make figures` builds the two main figures. The rest are supplementary analyses.
 
+**Rule: a figure is built only from files in the repository.** Its inputs are text results
+committed under `experiments/` (JSON or CSV), the experimental data file, and
+`models.duckdb`, a committed cache of the neuron training logs². Generated datasets and
+checkpoints are used to *compute* results, not to plot them. The inputs column lists everything
+each output reads; the two exceptions are marked.
+
 | output | target | script | inputs |
 |---|---|---|---|
 | `reports/figures/ml_pws_fig_1.*` | `make figures` | `scripts/figure1.py` | `experiments/nonlinear_model{,_contrastive}/`, `experiments/latent_factor_*/`, `reports/figures/ml-pws-diagram.png` |
-| `reports/figures/figure2.*` | `make figure2` | `scripts/neurons/figure2.py` | `models.duckdb`, `data/barmovie0113extended.data`, `experiments/neurons/joint_neurons/version_22/{channel_capacity_grid,pws_convergence.json,pws_generative_convergence_grid_optimum.json}` |
-| `reports/tables/neuron_table.tex` | `make neurons-table` | `scripts/neurons/neuron_table.py` | `models.duckdb` + checkpoints¹ |
-| `reports/figures/data_study.*` | `make neurons-data-study-figure` | `scripts/neurons/data_study_figure.py` | `experiments/neurons_data_study/`¹ |
-| `reports/figures/neurons/poisson_assumption.pdf` | `make neurons-poisson-figure` | `scripts/neurons/poisson_assumption_figure.py` | `data/barmovie0113extended.data` |
-| `reports/figures/neurons/pws_convergence_v22.pdf` | `make neurons-pws-convergence-figure` | `scripts/neurons/pws_convergence_figure.py` | `experiments/neurons/joint_neurons/version_22/pws_convergence.json` |
+| `reports/figures/figure2.*` | `make figure2` | `scripts/neurons/figure2.py` | `models.duckdb`², `data/barmovie0113extended.data`, `experiments/neurons/joint_neurons/version_22/{channel_capacity_grid/,pws_convergence.json,pws_generative_convergence_grid_optimum.json}`, `experiments/neurons/neuron_*/version_0/pws_convergence.json` |
 | `reports/figures/mixed_factor_estimates_vs_rank.*` | see script docstring (needs rhdt-mpl via `uv run --with`) | `scripts/mixed_factor_figure.py` | `experiments/mixed_factor/estimates_vs_rank.json` |
+| `reports/figures/neurons/pws_convergence_v22.pdf` | `make neurons-pws-convergence-figure` | `scripts/neurons/pws_convergence_figure.py` | `experiments/neurons/joint_neurons/version_22/pws_convergence.json` |
+| `reports/figures/neurons/pws_convergence_neuron_<id>.pdf` | `make neurons-pws-convergence-singles-figure` | `scripts/neurons/pws_convergence_figure.py` | `experiments/neurons/neuron_<id>/version_0/pws_convergence.json` |
+| `reports/figures/neurons/channel_capacity_grid_heatmap_v22.pdf` | `make neurons-channel-capacity-grid-figure` | `scripts/neurons/channel_capacity_grid_figure.py` | `experiments/neurons/joint_neurons/version_22/channel_capacity_grid/` |
+| `reports/figures/neurons/poisson_assumption.pdf` | `make neurons-poisson-figure` | `scripts/neurons/poisson_assumption_figure.py` | `data/barmovie0113extended.data` |
+| `reports/figures/neurons/rates_histogram.png`, `correlation_scatter/`, `neuron_<id>.png` | `make reports/figures/neurons/rates_histogram.png` | `scripts/neurons/neuron_figures.py` | `models.duckdb`², `data/barmovie0113extended.data` |
+| `reports/tables/neuron_table.tex` | `make neurons-table` | `scripts/neurons/neuron_table.py` | `models.duckdb`², `experiments/neurons/config.json`, **checkpoints**¹ |
+| `reports/figures/data_study.*` | `make neurons-data-study-figure` | `scripts/neurons/data_study_figure.py` | `experiments/neurons_data_study/config.json`, `experiments/neurons_data_study/*/version_0/metrics.csv`, **`rates/epoch=*.csv`**³ |
 
-¹ Needs artifacts that are **not** committed — see [What is not in the repository](#what-is-not-in-the-repository).
+¹ The table evaluates each model, so it needs the checkpoints in the data bucket (`make pull-data`).
+
+² `models.duckdb` is a cache, not a source: `make neuron-rates`, then
+`rm models.duckdb && make models.duckdb` rebuilds it from the published training logs, and CI
+checks that the rebuild equals the committed file.
+
+³ Not published, so the data-study figure cannot be rebuilt from a clone: without these CSVs
+`data_study_figure.py` prints a warning and skips every run.
 
 A missing input is a hard error that names the file. If `make figures` succeeds, the
 figure is complete; it will not quietly drop a curve.
