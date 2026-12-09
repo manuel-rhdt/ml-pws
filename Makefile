@@ -1,4 +1,4 @@
-.PHONY: data test test-slow esn-data esn-mi nonlinear-data nonlinear-mi nonlinear-mi-contrastive latent-factor-data latent-factor-mi latent-factor-mi-rank0 latent-factor-mi-rank1 latent-factor-mi-contrastive multi-factor-pilot figures figure2 channel-capacity pbs-channel-capacity channel-capacity-sweep pbs-channel-capacity-sweep pbs-channel-capacity-grid pbs-neurons-train neurons-ingest neurons-pws pbs-neurons-pws neurons-pws-generative pbs-neurons-pws-generative neurons-data-study-config neurons-data-study pbs-neurons-data-study neurons-data-study-figure neurons-table neurons-poisson-figure neurons-pws-convergence neurons-pws-convergence-figure pbs-neurons-pws-convergence pbs-neurons-pws-convergence-singles neurons-pws-convergence-singles-figure neurons-channel-capacity-grid-figure neurons-pws-convergence-generative pbs-neurons-pws-convergence-generative neurons-mixture-sweep-config neurons-mixture-sweep pbs-neurons-mixture-sweep
+.PHONY: data-deps non-git-deps pull-data verify-data push-data data test test-slow esn-data esn-mi nonlinear-data nonlinear-mi nonlinear-mi-contrastive latent-factor-data latent-factor-mi latent-factor-mi-rank0 latent-factor-mi-rank1 latent-factor-mi-contrastive multi-factor-pilot figures figure2 channel-capacity pbs-channel-capacity channel-capacity-sweep pbs-channel-capacity-sweep pbs-channel-capacity-grid pbs-neurons-train neurons-ingest neurons-pws pbs-neurons-pws neurons-pws-generative pbs-neurons-pws-generative neurons-data-study-config neurons-data-study pbs-neurons-data-study neurons-data-study-figure neurons-table neurons-poisson-figure neurons-pws-convergence neurons-pws-convergence-figure pbs-neurons-pws-convergence pbs-neurons-pws-convergence-singles neurons-pws-convergence-singles-figure neurons-channel-capacity-grid-figure neurons-pws-convergence-generative pbs-neurons-pws-convergence-generative neurons-mixture-sweep-config neurons-mixture-sweep pbs-neurons-mixture-sweep
 
 # Regenerate the synthetic input datasets the Figure 1 sweeps are computed from.
 # This was previously declared .PHONY with no rule at all, so the `make data` step the
@@ -252,6 +252,51 @@ experiments/mixed_factor/M8192/%.json: experiments/mixed_factor/%.json
 		--particles 8192 --n-trials 1000 --repeats 1
 
 multi-factor-pilot: $(foreach r,$(MULTI_FACTOR_PILOT_RANKS),experiments/multi_factor_pilot/rank$(r).json)
+
+# --- Data files the targets use ---
+# `make data-deps` lists every data file used, tracked or not, with its git status and
+# whether it is on disk; `make non-git-deps` shows only those git does not track: the
+# generated HDF5 datasets (rebuild one with `make <path>`) and the model checkpoints,
+# which are gitignored and need retraining or an archive.  The checkpoint list is the
+# neuron globs below plus whatever the result JSONs under experiments/ record.  Add new
+# datasets here.
+DATA_DEPS_STATIC = data/barmovie0113extended.data models.duckdb
+NON_GIT_H5_FILES = $(NONLINEAR_H5_FILES) \
+	$(foreach in,$(INPUT_SCALES),data/echo_state_network/esn_sr1.0_in$(in)_T20.h5) \
+	$(LATENT_FACTOR_H5_FILES) \
+	$(foreach n,1000 2000 5000,data/multi_factor/multi_factor_d20_k3_N$(n).h5) \
+	$(foreach d,3 10 50,data/multi_factor/multi_factor_d$(d)_k3_N5000.h5) \
+	$(foreach d,20 50,data/mixed_factor/mixed_d$(d)_N5000.h5) \
+	data/mixed_factor/separable_d20.h5
+
+DATA_DEPS_CMD = python scripts/dev/data_deps.py \
+	--static $(DATA_DEPS_STATIC) \
+	--generated $(NON_GIT_H5_FILES) \
+	--checkpoints "$(JOINT_CKPT)" "$(SINGLE_CKPT)"
+
+data-deps:
+	@$(DATA_DEPS_CMD)
+
+non-git-deps:
+	@$(DATA_DEPS_CMD) --untracked-only
+
+# --- Shared copy of the non-git files (S3-compatible bucket, e.g. public Backblaze B2) ---
+# data-manifest.json records the remote and each file's sha256; ml_pws/data/remote.py does
+# the transfer (fsspec + s3fs: pip install -e ".[remote]").
+#   make pull-data                       fetch whatever is missing or corrupt
+#   make pull-data PULL='data/mixed_factor experiments/mixed_factor'   only these
+#   make verify-data                     offline check of local files against the manifest
+#   make push-data                       publish what is present here (needs AWS_ACCESS_KEY_ID
+#                                        and AWS_SECRET_ACCESS_KEY; commit the manifest after)
+PULL ?=
+pull-data:
+	python -m ml_pws.data.remote pull $(PULL)
+
+verify-data:
+	python -m ml_pws.data.remote verify $(PULL)
+
+push-data:
+	$(DATA_DEPS_CMD) --untracked-only --paths | python -m ml_pws.data.remote push -
 
 # All targets distributed across PBS array jobs — one entry per slot.
 # Array size: make -s print-PBS_N_JOBS  (prints the -J upper bound)

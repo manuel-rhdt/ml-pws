@@ -13,6 +13,7 @@ pytest -m slow         # neural-estimator benchmarks (minutes)
 |---|---|---|
 | `test_pws_gaussian.py` | PWS recovers the **analytic** MI of a linear-Gaussian channel | fast |
 | `test_figures.py` | both paper figures rebuild from committed results; figure 1 is deterministic and fails loudly on missing inputs | fast |
+| `test_remote.py` | publish/fetch of the non-git files: hash and size checks, no partial files, no overwrite of published data; one test runs the real `s3://` path against a local moto server | fast (needs `.[remote,dev]`) |
 | `test_gaussian_mi.py` | MINE / SMILE / InfoNCE land near the analytic MI | `slow` |
 | `test_neurons_scripts.sh` | `make_config.py` → `train_models.py` → `ingest_models.py` run end to end | slow, needs data |
 
