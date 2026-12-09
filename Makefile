@@ -296,7 +296,7 @@ verify-data:
 	python -m ml_pws.data.remote verify $(PULL)
 
 push-data:
-	python scripts/dev/data_deps.py --untracked-only --paths | python -m ml_pws.data.remote push -
+	$(DATA_DEPS_CMD) --untracked-only --paths | python -m ml_pws.data.remote push -
 
 # All targets distributed across PBS array jobs — one entry per slot.
 # Array size: make -s print-PBS_N_JOBS  (prints the -J upper bound)

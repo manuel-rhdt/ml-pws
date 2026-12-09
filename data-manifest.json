@@ -1,6 +1,663 @@
 {
  "version": 1,
- "remote": "",
- "endpoint_url": "",
- "files": {}
+ "remote": "s3://rhdt-research-data/ml-pws/v1",
+ "endpoint_url": "https://s3.eu-central-003.backblazeb2.com",
+ "files": {
+  "data/echo_state_network/esn_sr1.0_in0.1_T20.h5": {
+   "sha256": "3440773dba3e92710724c91f8c6cdeb4c9e90d02f70cb5718714b492f60d5fc8",
+   "size": 602648
+  },
+  "data/echo_state_network/esn_sr1.0_in0.2_T20.h5": {
+   "sha256": "fc69f5ed343327f2bacdbfc49a53905d53b626609db74d0b19c30243fdaeeadd",
+   "size": 602648
+  },
+  "data/echo_state_network/esn_sr1.0_in0.3_T20.h5": {
+   "sha256": "8ca25490aeb0b6398d0126953a4a29dcc60d5d5211f1346bd7f7def76fa65983",
+   "size": 602648
+  },
+  "data/echo_state_network/esn_sr1.0_in0.4_T20.h5": {
+   "sha256": "f93794467738d3cf91f2e3188b97806db26bc155f2ceb816aa6f50622be92bac",
+   "size": 602648
+  },
+  "data/echo_state_network/esn_sr1.0_in0.5_T20.h5": {
+   "sha256": "68a6a307aa951934e9aa1871954e95fd1f3d5bab2d63d8dda332b83102d0d2b4",
+   "size": 602648
+  },
+  "data/echo_state_network/esn_sr1.0_in0.6_T20.h5": {
+   "sha256": "9908900a0077df17f725005ccc35e9151cd95dda50c0c8b7434c6211f9758e68",
+   "size": 602648
+  },
+  "data/echo_state_network/esn_sr1.0_in0.7_T20.h5": {
+   "sha256": "ecc1860191a036601fe8f45d9e46b25106c76dc602a16f7d643c5a42ad9c200a",
+   "size": 602648
+  },
+  "data/echo_state_network/esn_sr1.0_in0.8_T20.h5": {
+   "sha256": "c63768f57b4cb3cc329f8d584c0b4948721048551c2928b5157afcddeed0bd7b",
+   "size": 602648
+  },
+  "data/echo_state_network/esn_sr1.0_in0.9_T20.h5": {
+   "sha256": "501cde303e40db19326e770aeaf4333de71be71c0b79d88ba92f2b095c1c621b",
+   "size": 602648
+  },
+  "data/echo_state_network/esn_sr1.0_in1.0_T20.h5": {
+   "sha256": "6a78d2fad7328273f2b632e20da4fd0aed7a87faacb19e6615a215e80b8a6850",
+   "size": 602648
+  },
+  "data/echo_state_network/esn_sr1.0_in1.1_T20.h5": {
+   "sha256": "9dc19685d7e727a75034610ec61780587816fc434abae619df3ebe589ddfb8f9",
+   "size": 602648
+  },
+  "data/echo_state_network/esn_sr1.0_in1.2_T20.h5": {
+   "sha256": "eb7cd6ff2d04b06205d0ac8ac622494ebdbdb18bc8df30f999521c6b769bf18e",
+   "size": 602648
+  },
+  "data/echo_state_network/esn_sr1.0_in1.3_T20.h5": {
+   "sha256": "d64f694d948b2772fc96816a1fd258b1a26f3443c18d5c4e7959243fb8f87b55",
+   "size": 602648
+  },
+  "data/echo_state_network/esn_sr1.0_in1.4_T20.h5": {
+   "sha256": "06670bf9073431effb3ac33818900a226cd088e95965c5881a7b9f6910545c99",
+   "size": 602648
+  },
+  "data/echo_state_network/esn_sr1.0_in1.5_T20.h5": {
+   "sha256": "053ce0a30bc8f71eee622a8308c1e1e41be9662a3d45dc7ddd3d8d788aa0152b",
+   "size": 602648
+  },
+  "data/echo_state_network/esn_sr1.0_in1.6_T20.h5": {
+   "sha256": "8bc8fef0b0266ce218edefa3519ff7e9f1451ab1d95f7ecd69ad92ca24667e9d",
+   "size": 602648
+  },
+  "data/echo_state_network/esn_sr1.0_in1.7_T20.h5": {
+   "sha256": "60c172cff4a702fb3c900503109779d839ee0705670457bd32bfba42ffa4dc12",
+   "size": 602648
+  },
+  "data/echo_state_network/esn_sr1.0_in1.8_T20.h5": {
+   "sha256": "4b8bea8500bed5c3c81fb7010fddd27e1630f9cc52e66765d43594a06fdc92b1",
+   "size": 602648
+  },
+  "data/echo_state_network/esn_sr1.0_in1.9_T20.h5": {
+   "sha256": "9d2a88d138eca7c7d25a30c816ecc206ab92b8085229c56b384d2b850eae1f69",
+   "size": 602648
+  },
+  "data/echo_state_network/esn_sr1.0_in2.0_T20.h5": {
+   "sha256": "4f1803d9d1c23abbbff60c200a81554865ac7cf1af05e6721de259fefa8f6564",
+   "size": 602648
+  },
+  "data/latent_factor/latent_factor_N100.h5": {
+   "sha256": "4b4816dfe0e6ec06359a7f8a8780ae382163e6490809c2a37ca14dfa3aefebb3",
+   "size": 1335184
+  },
+  "data/latent_factor/latent_factor_N1000.h5": {
+   "sha256": "e90529f27f6e382b6863fcbaac60cac51e2449d1c75a808bb0c6d0fed46e7180",
+   "size": 2415184
+  },
+  "data/latent_factor/latent_factor_N20.h5": {
+   "sha256": "5cef4da133d1c9a9b153998d4c5b0e01af57718535295e52b6008fd69d2c5a7b",
+   "size": 1239184
+  },
+  "data/latent_factor/latent_factor_N200.h5": {
+   "sha256": "98bce0feb9b5e6aa7410c334c9ca4218008c589e05d9606f85c0d64dfd9497aa",
+   "size": 1455184
+  },
+  "data/latent_factor/latent_factor_N2000.h5": {
+   "sha256": "4601cf59c2592b05ec6dced0c767a6416e18c352c9e79293533adba5e9b1d106",
+   "size": 3615184
+  },
+  "data/latent_factor/latent_factor_N50.h5": {
+   "sha256": "7e03e8ecb5d9c143c64ae368440eebc3b1207aa25fdc6d4c3fe8a5a548fcd13d",
+   "size": 1275184
+  },
+  "data/latent_factor/latent_factor_N500.h5": {
+   "sha256": "b7c55eb72a7c1369cd70b0da36343a30ea6880d00b59f707513d60bbb8cb35d8",
+   "size": 1815184
+  },
+  "data/latent_factor/latent_factor_N5000.h5": {
+   "sha256": "c8088b6eea02de8b61681f3d59ed08363ebd6d135941af14d3cd3c20ef13749b",
+   "size": 7215184
+  },
+  "data/mixed_factor/mixed_d20_N5000.h5": {
+   "sha256": "2eb2f1f12e9e0d562987d7a3f11451c4afe38e2d92dd19ce5c39732cb9b28751",
+   "size": 60014736
+  },
+  "data/mixed_factor/mixed_d50_N5000.h5": {
+   "sha256": "fc8fa60a9ce56d5eb6886dd8243a321744217d3803603ebb0bfd78cdd31f3a0a",
+   "size": 132014736
+  },
+  "data/mixed_factor/separable_d20.h5": {
+   "sha256": "f39b60e55a6a82dddae391b84b393c61c07e94f7658152f354555444b97111e9",
+   "size": 10094736
+  },
+  "data/multi_factor/multi_factor_d10_k3_N5000.h5": {
+   "sha256": "4e0103f24f6332c18e231ea4ebb4b6c62a86b25c0c492c2cd037b29a272a988d",
+   "size": 26416032
+  },
+  "data/multi_factor/multi_factor_d20_k3_N1000.h5": {
+   "sha256": "337e401cdb79989721c17ae8fe15afd10c6dbe2257de2d3b3881eb62fe8ad094",
+   "size": 16816032
+  },
+  "data/multi_factor/multi_factor_d20_k3_N2000.h5": {
+   "sha256": "eb57f8af30011d7b637e5b6798fe45c9e81aab3447510e43f36795a5fb3e8e60",
+   "size": 25216032
+  },
+  "data/multi_factor/multi_factor_d20_k3_N5000.h5": {
+   "sha256": "a77deea5ea01721f6b700c8fce563687814f8fd04737e0eff14caf7c9670c180",
+   "size": 50416032
+  },
+  "data/multi_factor/multi_factor_d3_k3_N5000.h5": {
+   "sha256": "de947646b2ef398ca41e0475ccc8f25a1f57a672269dfee5f1abd0864d7d82cc",
+   "size": 9616032
+  },
+  "data/multi_factor/multi_factor_d50_k3_N5000.h5": {
+   "sha256": "a54aa979b71c4650afa20ef20db926a87f099200fd588505db307230c4bfbda1",
+   "size": 122416032
+  },
+  "data/nonlinear_model/nonlinear_alpha0.1.h5": {
+   "sha256": "b64b4ab538c47bb2eb57865bb4227f54924572373ea461855837aba963950bd8",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_alpha0.5.h5": {
+   "sha256": "53b813ac83e9dbaf5b4855717438e3c6360aa2a0fb9442c6e146d8fbe0347ef0",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_alpha1.0.h5": {
+   "sha256": "e9150a2dc0dae3b0bd625c8594c37504ca18ffc5ed644a65f4ac7b9dc652fc83",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_alpha1.5.h5": {
+   "sha256": "3b49afef95f80518809fa2a701eca047586d1b668778a9e081dcd6b9b14435c0",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_alpha10.0.h5": {
+   "sha256": "19d070f4ac16992664cb8cae0b3cd5177323b6177e16606fe4f6f71e4ad669eb",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_alpha2.0.h5": {
+   "sha256": "a221f7ab040f507c9125d60a53fedd16d5e29dbe2335eb499c9dcf7b6bb56a45",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_alpha2.5.h5": {
+   "sha256": "5fba9294c55809f8e69fdd91baf0dedf43c5ab978f08b84529d48744cc329c33",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_alpha3.0.h5": {
+   "sha256": "6eaedb08f8b4d395938369843c1a2145d7bab11f2acd85dd4b16a5a637d0a722",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_alpha3.5.h5": {
+   "sha256": "f721e4d4ad45b5bd15421fdee982e0285eb170e279642bc6eba5692f0fdce239",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_alpha4.0.h5": {
+   "sha256": "169d7cd646f0e9747db0474e3d60a9fc0b0f7e792d1666a3589ac7bd91f83870",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_alpha4.5.h5": {
+   "sha256": "bb8cd7f5f1951e344aa3f024b3914dbd1d048ce4624639a5b5b53988e232c986",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_alpha5.0.h5": {
+   "sha256": "42bc1c1c836c29474522f23c3a7dc747985a4705328d1f33af59e2ebbd229284",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_alpha5.5.h5": {
+   "sha256": "811ee6662030977027729ad4434ae0e7124ad4a5d698fffee0978a7b4b4115fd",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_alpha6.0.h5": {
+   "sha256": "36a5db54ebc651165c18368f91346114c2dcb97b23ab13bcc29897bae74d7a75",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_alpha6.5.h5": {
+   "sha256": "452886d24775d3f77d8b29769f8155a33aaf3023d4b13053f6b7058f10c2575f",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_alpha7.0.h5": {
+   "sha256": "5bdd79f6c88afe4a79423d930721b065cd2f276ab66495b86e9264ef87ee9455",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_alpha7.5.h5": {
+   "sha256": "63204039d9d76baebc72dbb9048d7bc85439dbf6328d7f610856bb12926eae9c",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_alpha8.0.h5": {
+   "sha256": "fdfab9070eb41cf33608c2ee2392146a9d19c6a30dadee3677391c12fc0785f4",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_alpha8.5.h5": {
+   "sha256": "35d3b5f4cb83b323614489968075a8bf24c72bfaf8d92d96bd7d5ef43e5685f0",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_alpha9.0.h5": {
+   "sha256": "cccf75de9655029d993163f391d30e594b66063e159a34680efc5df783e9b8e3",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_alpha9.5.h5": {
+   "sha256": "d4e0aa80cb3769e41f15065ea413fb000a6842bf4e0217bb0978c60e9bbd8285",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_beta0.1.h5": {
+   "sha256": "c176c4b5fd1694ab60170d908e312dded644ad8e779221a4f1d27f34cf6822cd",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_beta1.0.h5": {
+   "sha256": "05c7cb21d53200470def05b71a8479b2781457fae6aeaf8f799dac92cb8dfa3d",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_beta10.0.h5": {
+   "sha256": "98661bc1d87cc0f116f171045510bd7dad2c0d4c1757df80d5147fad0ef92b73",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_beta11.0.h5": {
+   "sha256": "3198ded89aa5b7a29f891f791ca153132e00aefa86ddf6ab7f198810c890cea0",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_beta12.0.h5": {
+   "sha256": "1af076aa11781d8329644050e9ae5a8d5653e85b95066b35fc292f68b9d98d0a",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_beta13.0.h5": {
+   "sha256": "b92d43cccf9472c663cf80bd1eb89d54f60c1073c499f58b3899b19ef549b120",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_beta14.0.h5": {
+   "sha256": "53f5d3ce69b48d014a0e002f6e5b18f7ce2650d6d5b164800efb00991e155eb2",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_beta15.0.h5": {
+   "sha256": "014584f56d3aa1d63f31d76fc3adc227a1aba581c47cfb11bdf4e95f84f8eea7",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_beta16.0.h5": {
+   "sha256": "a209122d37a8cc65ee767e6fae70894ca21a2f5e08cc38cfad2a1d847525b625",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_beta17.0.h5": {
+   "sha256": "20421c6f8a96340f06474877e150ff58485a273713a413c54427cd33f3858be5",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_beta18.0.h5": {
+   "sha256": "1786db2e1e9c1923585e5b0a06962f03ab1658c9385f8de45621ead0a3b1dab4",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_beta19.0.h5": {
+   "sha256": "811f0fcd024e65cec6956f5951ed57e5d83f60c94d16bfcc4a1639b6b68db4a6",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_beta2.0.h5": {
+   "sha256": "c8efa7c9610cbc45b1c108893423247b9e17a66a570b6196907a6dfcef85c702",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_beta20.0.h5": {
+   "sha256": "efd714f664a99d070995149717fa90934f494ee8e01daecf4b9142a7ae2a4d28",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_beta3.0.h5": {
+   "sha256": "c3dcbcdd27a310ecc3c46797dbc0925fbe7f399020e8ab8f8ab08aa4f2d64e4a",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_beta4.0.h5": {
+   "sha256": "f9401384ace01590b603aef18e8bca6a8c53d5a6da05b7edc4641d4424131e3d",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_beta5.0.h5": {
+   "sha256": "19d070f4ac16992664cb8cae0b3cd5177323b6177e16606fe4f6f71e4ad669eb",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_beta6.0.h5": {
+   "sha256": "f07b5142f328eed750bccf9e95696125c8ac6806338a3119cdf1ca3673139573",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_beta7.0.h5": {
+   "sha256": "59ea92072b8fb2d729d3a5e5b1c3d1711d091b7ddb0b92a6c9cd4de4ef3861e9",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_beta8.0.h5": {
+   "sha256": "220c85b8be622da16826054f9db6b53e1bd56f3f7c68da1cd06006038cd7c2a9",
+   "size": 494928
+  },
+  "data/nonlinear_model/nonlinear_beta9.0.h5": {
+   "sha256": "ab7c46a292dd5f34dd2d9052008435a3ae5383ac66f04bb75f1c58763dd6b138",
+   "size": 494928
+  },
+  "experiments/mixed_factor/clip5/logs/d20_rank0/DoE/version_0/checkpoints/best-conditional-epoch=45.ckpt": {
+   "sha256": "73d812d48a681fbb40cb33a096cff555f0923ca406ddd7ca7b6f1d66f9440c29",
+   "size": 1454933
+  },
+  "experiments/mixed_factor/clip5/logs/d20_rank0/DoE/version_0/checkpoints/best-marginal-epoch=44.ckpt": {
+   "sha256": "a4329fa6000bcc38fc5a130718ae26c1fa8d69ac96580ff03d439cace8502bf3",
+   "size": 1454933
+  },
+  "experiments/mixed_factor/clip5/logs/d20_rank1/DoE/version_0/checkpoints/best-conditional-epoch=124.ckpt": {
+   "sha256": "3d5f94a4612fd72b1bda03c02a59b7cea24634dd5e0167a5528c77dbd48889ae",
+   "size": 1496789
+  },
+  "experiments/mixed_factor/clip5/logs/d20_rank1/DoE/version_0/checkpoints/best-marginal-epoch=105.ckpt": {
+   "sha256": "0f5aebb5b805432e1e2b431df6a8df4f0d441c944bfd3a23eb8a7c212ed8a12e",
+   "size": 1496789
+  },
+  "experiments/mixed_factor/clip5/logs/d20_rank2/DoE/version_0/checkpoints/best-conditional-epoch=70.ckpt": {
+   "sha256": "5188ea948a4561cc0a12470f3b19876db8899f3efc993dad4f7b32c448161a73",
+   "size": 1539221
+  },
+  "experiments/mixed_factor/clip5/logs/d20_rank2/DoE/version_0/checkpoints/best-marginal-epoch=105.ckpt": {
+   "sha256": "a9a513f96f818f1a9ed3fdb177ce0dfd2fad5348bf52964adc378d1156e51412",
+   "size": 1539221
+  },
+  "experiments/mixed_factor/clip5/logs/d20_rank4/DoE/version_0/checkpoints/best-conditional-epoch=75.ckpt": {
+   "sha256": "1da2475b5acf52684eaa686b8feaf647c77ed7f385ef430678a37ba59e52ac1e",
+   "size": 1622933
+  },
+  "experiments/mixed_factor/clip5/logs/d20_rank4/DoE/version_0/checkpoints/best-marginal-epoch=93.ckpt": {
+   "sha256": "61a2578719603deeca6b434012b27ff7790e86025b809927f9c8af374a47f7a9",
+   "size": 1622933
+  },
+  "experiments/mixed_factor/clip5/logs/d20_rank5/DoE/version_0/checkpoints/best-conditional-epoch=72.ckpt": {
+   "sha256": "592402ba68450d9f6f618f60e41fdd11f0fa02cb2adfb29300fe5a682e93fe11",
+   "size": 1664789
+  },
+  "experiments/mixed_factor/clip5/logs/d20_rank5/DoE/version_0/checkpoints/best-marginal-epoch=58.ckpt": {
+   "sha256": "9b4da5bcebf3cf0953ce8ea581e868bb308bf1fb48c6d814bc878f65a9441482",
+   "size": 1664789
+  },
+  "experiments/mixed_factor/clip5/logs/d20_rank8/DoE/version_0/checkpoints/best-conditional-epoch=70.ckpt": {
+   "sha256": "a514bb9371e486b2a23b6a9197419a31656804cb83c20f56cccca41521909433",
+   "size": 1790933
+  },
+  "experiments/mixed_factor/clip5/logs/d20_rank8/DoE/version_0/checkpoints/best-marginal-epoch=72.ckpt": {
+   "sha256": "c1b2b29c801b6635c112fb89139f0be49f4b63b6d5ef13f783b4940146d8236f",
+   "size": 1790933
+  },
+  "experiments/mixed_factor/clip5/logs/d50_rank0/DoE/version_0/checkpoints/best-conditional-epoch=47.ckpt": {
+   "sha256": "b8deaa17d4d692a00ef5eaba30b965d3f6cc165c536a1e6e3fd9a77e327826e1",
+   "size": 1837205
+  },
+  "experiments/mixed_factor/clip5/logs/d50_rank0/DoE/version_0/checkpoints/best-marginal-epoch=30.ckpt": {
+   "sha256": "1dc893ab7f13372e6a6bded881c73025d3ab4b91e54f31da308110a51d563d71",
+   "size": 1837205
+  },
+  "experiments/mixed_factor/clip5/logs/d50_rank1/DoE/version_0/checkpoints/best-conditional-epoch=114.ckpt": {
+   "sha256": "c864e7dd4f9be01820c69b64d72e93e87a5be792f5cac2461aa848071567a4ab",
+   "size": 1978133
+  },
+  "experiments/mixed_factor/clip5/logs/d50_rank1/DoE/version_0/checkpoints/best-marginal-epoch=79.ckpt": {
+   "sha256": "43ef975f997daf50a6e8b91c3e858ff1027f119a09281f86121046cbb8aac853",
+   "size": 1978133
+  },
+  "experiments/mixed_factor/clip5/logs/d50_rank2/DoE/version_0/checkpoints/best-conditional-epoch=51.ckpt": {
+   "sha256": "529014d0da81d1b89e4e89e479c635395dcbaafa7f4249cfe9bd7a320bcaee84",
+   "size": 2119253
+  },
+  "experiments/mixed_factor/clip5/logs/d50_rank2/DoE/version_0/checkpoints/best-marginal-epoch=116.ckpt": {
+   "sha256": "acea93cd642f276c193f064ac97d2e0bcd81615abd58a608217abd2ae740ab61",
+   "size": 2119253
+  },
+  "experiments/mixed_factor/clip5/logs/d50_rank4/DoE/version_0/checkpoints/best-conditional-epoch=57.ckpt": {
+   "sha256": "a101df74928a1d71ccd3dd3710214cfb7bf8771ebdab3b5051c31ce27d75630c",
+   "size": 2401173
+  },
+  "experiments/mixed_factor/clip5/logs/d50_rank4/DoE/version_0/checkpoints/best-marginal-epoch=81.ckpt": {
+   "sha256": "3a13305a1b256362e617ec852d878e0c317a7af471ee7e04722af03ae612d871",
+   "size": 2401173
+  },
+  "experiments/mixed_factor/clip5/logs/d50_rank5/DoE/version_0/checkpoints/best-conditional-epoch=79.ckpt": {
+   "sha256": "08fd2a1eb367062152ecd20ef3c63eed1f416a40b20d7b298d32267b80b6ba90",
+   "size": 2542101
+  },
+  "experiments/mixed_factor/clip5/logs/d50_rank5/DoE/version_0/checkpoints/best-marginal-epoch=79.ckpt": {
+   "sha256": "09e6753c4a8900c404c8fed4b6384327f46a3c44808ea4e9f69dd9de66adb7ed",
+   "size": 2542101
+  },
+  "experiments/mixed_factor/clip5/logs/d50_rank8/DoE/version_0/checkpoints/best-conditional-epoch=60.ckpt": {
+   "sha256": "2027def2e94aa259c987f3f95134a89cd994b8c55fba1d6255be57c48c87f218",
+   "size": 2965269
+  },
+  "experiments/mixed_factor/clip5/logs/d50_rank8/DoE/version_0/checkpoints/best-marginal-epoch=69.ckpt": {
+   "sha256": "99a2b5878a7654a818e122287fef9e259ec1427365e5d3e42c633fdb388b35da",
+   "size": 2965269
+  },
+  "experiments/multi_factor_pilot/logs/rank0/DoE/version_1/checkpoints/epoch=80-step=1296.ckpt": {
+   "sha256": "5fab8d147c1d39acc6bc8e24a89cee45e21f418f1f07f429ac8d2016ba419b68",
+   "size": 1440405
+  },
+  "experiments/multi_factor_pilot/logs/rank1/DoE/version_1/checkpoints/epoch=164-step=2640.ckpt": {
+   "sha256": "e619e2641c79ec73bfbf3af756a401c3ee78042a565d117120e1ff8b9619671c",
+   "size": 1481301
+  },
+  "experiments/multi_factor_pilot/logs/rank3/DoE/version_1/checkpoints/epoch=83-step=1344.ckpt": {
+   "sha256": "4801b531bbab1fc6022b1c0303c9c6bd25b7ab7dae229591dccbdbcf795231ad",
+   "size": 1563669
+  },
+  "experiments/multi_factor_pilot/logs/rank3_N2000/DoE/version_0/checkpoints/epoch=80-step=2592.ckpt": {
+   "sha256": "e98bf275098f3a3c9ee0eb8487f263b67cfe79a6ee7e263ab2d74624d2c9bfc4",
+   "size": 1563669
+  },
+  "experiments/multi_factor_pilot/logs/rank3_N5000/DoE/version_0/checkpoints/epoch=45-step=3634.ckpt": {
+   "sha256": "f986466d9c2ea43ba8dbfc66e44b2c5580ded12a9f2a9c79a60634c2a5ecc8b7",
+   "size": 1563669
+  },
+  "experiments/multi_factor_pilot/logs/rank3_N5000_d10/DoE/version_0/checkpoints/epoch=54-step=4345.ckpt": {
+   "sha256": "2f8505c7a144d49a8734f515adec568b59483152e2d80cde2a562b76c63bd6cf",
+   "size": 1387605
+  },
+  "experiments/multi_factor_pilot/logs/rank3_N5000_d3/DoE/version_0/checkpoints/epoch=79-step=6320.ckpt": {
+   "sha256": "7cfe8dcc962d719ba395e30baf85823cb37532a6fd31d75f6f08f702b04cba57",
+   "size": 1278165
+  },
+  "experiments/multi_factor_pilot/logs/rank3_N5000_d50/DoE/version_0/checkpoints/epoch=56-step=4503.ckpt": {
+   "sha256": "a5034cbed367c6aa2224ec68372eb4bfb4a6b26d9fca06de60b68d14b7f148f0",
+   "size": 2235477
+  },
+  "experiments/neurons/joint_neurons/version_0/checkpoints/epoch=19-val_loss=0.1348-corr=0.474.ckpt": {
+   "sha256": "23e7bfde4cad0cc8a42f6da4d8f487ada918282cdc0038deaa9104e81d8ff663",
+   "size": 5472740
+  },
+  "experiments/neurons/joint_neurons/version_15/checkpoints/epoch=19-val_loss=0.1226-corr=0.543.ckpt": {
+   "sha256": "093f9a18dd70df7ef230440d47474c252645764297d81b7a6c2ae829bb60cca7",
+   "size": 20354852
+  },
+  "experiments/neurons/joint_neurons/version_22/checkpoints/epoch=39-val_loss=0.1209-corr=0.571.ckpt": {
+   "sha256": "de96957d69d99d526eb6b0eff0c0afe91573e99f4c9b5305a2dffa0033dfdd1a",
+   "size": 20354852
+  },
+  "experiments/neurons/neuron_100/version_0/checkpoints/epoch=49-val_loss=0.0701-corr=0.663.ckpt": {
+   "sha256": "b589520c5d1967132faeddfa81ce359940c164d65a9d69c1ae047342c62728b8",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_102/version_0/checkpoints/epoch=49-val_loss=0.0670-corr=0.760.ckpt": {
+   "sha256": "d575f52b835f0a64e5eaad66cf108ef3c3e56dda615c14cc14a108cf01e61eaf",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_110/version_0/checkpoints/epoch=49-val_loss=0.1174-corr=0.688.ckpt": {
+   "sha256": "c4d219789691ecf62851a18848650e732f832be77bd5ed3a82ebd67b52ee4c9e",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_111/version_0/checkpoints/epoch=49-val_loss=0.1008-corr=0.498.ckpt": {
+   "sha256": "4500d4d1a6ea5b9fcf17e0c6c1c2f0b09bd519e3817bd6e04ce2758345360974",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_120/version_0/checkpoints/epoch=44-val_loss=0.0753-corr=0.524.ckpt": {
+   "sha256": "7d6f860d096f1d009fc5b6cabc6a72ec5ebaa1825a0f9bf2370b880020001980",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_123/version_0/checkpoints/epoch=49-val_loss=0.1052-corr=0.864.ckpt": {
+   "sha256": "99e0478405032694e2c5d8f116ade0d3d57feea937728ab0e50579515d3e7c97",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_135/version_0/checkpoints/epoch=44-val_loss=0.1072-corr=0.810.ckpt": {
+   "sha256": "d35f3d91b410ec35a0c48d6b824ce3c2f9d2c92497ba46359271e8b295a4c7a1",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_152/version_0/checkpoints/epoch=49-val_loss=0.0796-corr=0.539.ckpt": {
+   "sha256": "f2e0991ff1bb2f8cd90b8291ad2e6084f9b8807703353f878cd33744540990a0",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_155/version_0/checkpoints/epoch=44-val_loss=0.1290-corr=0.661.ckpt": {
+   "sha256": "18d8852b5338584fb6c0b14f8c7672bf4503c1e675a3ece974e788bb4625b894",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_157/version_0/checkpoints/epoch=49-val_loss=0.0669-corr=0.418.ckpt": {
+   "sha256": "387bbcbd5e8404fd76b55244cfb8003c663f8f77bcc3183e08bb90c2337d3d5a",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_165/version_0/checkpoints/epoch=49-val_loss=0.0911-corr=0.804.ckpt": {
+   "sha256": "8cffd81d14bcece17d64fb020cd2ae2b371a10b8f450ffcc6699288a6eeb8c4c",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_169/version_0/checkpoints/epoch=49-val_loss=0.0877-corr=0.502.ckpt": {
+   "sha256": "6aa3acd6737508e44d5a99343de00b650f05b670c5186978cd6e264140921581",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_171/version_0/checkpoints/epoch=39-val_loss=0.1224-corr=0.519.ckpt": {
+   "sha256": "37263be78852bee2b2a8c1628f1e2c8669eb1e5be795c7482fdd62532a36adf6",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_172/version_0/checkpoints/epoch=44-val_loss=0.2041-corr=0.529.ckpt": {
+   "sha256": "8f269be004abdfc611961111b125bfaee75111a5e337ae811ff201dd7262bb67",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_185/version_0/checkpoints/epoch=49-val_loss=0.0653-corr=0.774.ckpt": {
+   "sha256": "26a0af4bc1d4e573060f2f84e31dab382996be289a9caec5ad06cc583fccdea4",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_193/version_0/checkpoints/epoch=44-val_loss=0.0918-corr=0.386.ckpt": {
+   "sha256": "280643ae857fe859c438a0610b1be77f0cddefd72bef91d63fd6b6c8ad2057cf",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_195/version_0/checkpoints/epoch=49-val_loss=0.1064-corr=0.655.ckpt": {
+   "sha256": "e89971182e9d20df58842e15b474a2bc893d5ae3dfeeaf4b32965f01fb0fb2d0",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_196/version_0/checkpoints/epoch=24-val_loss=0.2132-corr=0.595.ckpt": {
+   "sha256": "c33f692b35710b04797c5a8c2c2dc7492891aab766270418b05d86eec0ae2e70",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_199/version_0/checkpoints/epoch=49-val_loss=0.0866-corr=0.637.ckpt": {
+   "sha256": "07e807908469adf5f3b043a3b41512441c30058bf2830b86fcfa9408795ed78d",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_20/version_0/checkpoints/epoch=49-val_loss=0.0806-corr=0.645.ckpt": {
+   "sha256": "3310b8e34d87319980eed16a3412b390d84726e3fcfa4ff3a21b3e3ef9918801",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_201/version_0/checkpoints/epoch=44-val_loss=0.1985-corr=0.733.ckpt": {
+   "sha256": "08afe6944152e8f52911b70edce93e0ae1c2105b30e9413bf0905c1d970ba7e5",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_204/version_0/checkpoints/epoch=49-val_loss=0.0893-corr=0.618.ckpt": {
+   "sha256": "9e14270ec83c02d03a9b4b9e109b313ea292a085addba2d92bdbe515e15e792b",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_207/version_0/checkpoints/epoch=49-val_loss=0.0646-corr=0.787.ckpt": {
+   "sha256": "0f71de99be733e29020ec517d3918514ff3e3b6f642726ee72b124022a1eab9c",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_208/version_0/checkpoints/epoch=49-val_loss=0.1584-corr=0.674.ckpt": {
+   "sha256": "d65ce505a1570c65fd940dd606588238cb0574da859198b82c5e97e14e35daad",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_209/version_0/checkpoints/epoch=34-val_loss=0.1625-corr=0.563.ckpt": {
+   "sha256": "6aab701c22c26728e94ac09b78bc015eefe4f04357d34da90c13266bb027e884",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_210/version_0/checkpoints/epoch=49-val_loss=0.1113-corr=0.519.ckpt": {
+   "sha256": "a32f807d7f3c4df0e19a6a8e95ef46ef45eaf38750c6c08b47030d7039b397cf",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_211/version_0/checkpoints/epoch=34-val_loss=0.1171-corr=0.269.ckpt": {
+   "sha256": "61ed467d5a4240ed2db06fe56591144e1ab252782834f273e7ac6ba5131df0fd",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_213/version_0/checkpoints/epoch=49-val_loss=0.0810-corr=0.493.ckpt": {
+   "sha256": "51297c3c726b8a5e84c592a225f562cf6895dc870033c6f37143a6035cf9a785",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_214/version_0/checkpoints/epoch=39-val_loss=0.1857-corr=0.791.ckpt": {
+   "sha256": "9fc64c2f463c8ae1938f361128b90ba601c1e945ca4b2060dfa103b8ae578f17",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_215/version_0/checkpoints/epoch=29-val_loss=0.2353-corr=0.161.ckpt": {
+   "sha256": "030d39504c675028ea1ed4d7556cd0c522f8402b8b4906cc8e61863b556976ca",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_216/version_0/checkpoints/epoch=44-val_loss=0.0563-corr=0.693.ckpt": {
+   "sha256": "5fefdbcdbc08e3bff9fffcadea69f19ca9f7b7a0ac7ced7f3073e09280bbe3ca",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_217/version_0/checkpoints/epoch=44-val_loss=0.1486-corr=0.719.ckpt": {
+   "sha256": "1fc7229cac1851571992ea332a566f57e4d6a8a2ce5e1c652807b6eef658735c",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_218/version_0/checkpoints/epoch=34-val_loss=0.1882-corr=0.446.ckpt": {
+   "sha256": "897b25e5818f6390f0d68952d8c51e8bfb39cf516243712e14ec1f52db213e7b",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_219/version_0/checkpoints/epoch=19-val_loss=0.3281-corr=0.091.ckpt": {
+   "sha256": "0091cf5e7be7449c60c5080707b04d67f29b7e3c8d81b042f4f9ebb4ee079bb5",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_220/version_0/checkpoints/epoch=14-val_loss=0.3255-corr=0.710.ckpt": {
+   "sha256": "c9a669f78ba405eb55cf893dc0bc34a83d7e600fdab39fdc6b2d013dad6b65e0",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_221/version_0/checkpoints/epoch=24-val_loss=0.2048-corr=0.208.ckpt": {
+   "sha256": "e10cad9ef16932e5a28df975ff5dcb3eba81687ecc2ec060abc0d6ae8faecb96",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_222/version_0/checkpoints/epoch=19-val_loss=0.1824-corr=0.416.ckpt": {
+   "sha256": "0fa6a94e31cbdfa26a00ded120fea790328446435731ebb224efd0fed351490a",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_223/version_0/checkpoints/epoch=29-val_loss=0.2391-corr=0.503.ckpt": {
+   "sha256": "056fd25da1caaa6ed54dff8fb8be473fd9f7852a6340fccb2ce71e4c6b611d11",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_225/version_0/checkpoints/epoch=29-val_loss=0.2059-corr=0.484.ckpt": {
+   "sha256": "58c44209bb61b990a6758c9b17cb0b4959b89312818531935160718ce1f7d814",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_226/version_0/checkpoints/epoch=19-val_loss=0.3771-corr=0.742.ckpt": {
+   "sha256": "08238d186d3f34ef20fcbaf3c0ba0b4072921f07d945d6c76bafe526e9515a2f",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_227/version_0/checkpoints/epoch=49-val_loss=0.1674-corr=0.392.ckpt": {
+   "sha256": "92a4fe30722de749c6efd97c8ce946a8acb3fca3b69ee95ba837a79fbf5ac93b",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_228/version_0/checkpoints/epoch=34-val_loss=0.1350-corr=0.218.ckpt": {
+   "sha256": "86b3685e0feb44ec2febcbe44d6c34086c24cf2cd66bf3f47a554390c9bb11d6",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_24/version_0/checkpoints/epoch=49-val_loss=0.0805-corr=0.676.ckpt": {
+   "sha256": "8ef0a3dc53b94ea2b91f6ee4055058d0707f3ca1ffac55bdf338f3c0389fab25",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_4/version_0/checkpoints/epoch=49-val_loss=0.0623-corr=0.502.ckpt": {
+   "sha256": "c33fce8b36b1ceef637c6322e192df8a3702056b4afd97741e4f3321c5bc807e",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_45/version_0/checkpoints/epoch=49-val_loss=0.0887-corr=0.738.ckpt": {
+   "sha256": "66a69748291d473ffa27209f533ce4437a852d6972f254468eca40f649ae5dd7",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_76/version_0/checkpoints/epoch=49-val_loss=0.1071-corr=0.645.ckpt": {
+   "sha256": "eea9a7a96b20614f977a68950872d928c290d2d01974ec379e384b698fc36a0d",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_78/version_0/checkpoints/epoch=44-val_loss=0.0662-corr=0.736.ckpt": {
+   "sha256": "412b348b74dc0cf5b85d2b8042907ef6e32f1c6a6cccda503913a5891d4621b6",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_80/version_0/checkpoints/epoch=49-val_loss=0.0777-corr=0.669.ckpt": {
+   "sha256": "aa04a82030624b906a1387833a4a32f52c50c9b12c4c31b4de123b66b5940256",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_83/version_0/checkpoints/epoch=49-val_loss=0.0915-corr=0.456.ckpt": {
+   "sha256": "4c1e9e1be3dd7c4277ab9e58c6b9d8b11dd35f7e7f3d1300064dd79590de534c",
+   "size": 149924
+  },
+  "experiments/neurons/neuron_87/version_0/checkpoints/epoch=49-val_loss=0.0757-corr=0.046.ckpt": {
+   "sha256": "922681e4cda09b19ed5a4e7cbaab8f26a58aaefb83183f9fceb93ab7bed3a643",
+   "size": 149924
+  }
+ }
 }
