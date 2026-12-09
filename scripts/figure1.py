@@ -370,7 +370,7 @@ def main(argv=None):
         loc="outside upper center",
     )
 
-    for ax, label in zip([ax_eq, ax_alpha, ax_beta, ax_latent], ["a", "b", "c", "d"]):
+    for ax, label in zip([ax_alpha, ax_beta, ax_latent], ["b", "c", "d"]):
         ax.text(
             0.0,
             1.01,
@@ -382,6 +382,26 @@ def main(argv=None):
             fontfamily=FIGURE_FONT,
             weight="bold",
         )
+
+    # Panel label (a) level with the top of the legend, at the left edge of the diagram,
+    # and a thin rule between the diagram column and panels (b-d).
+    fig.canvas.draw()
+    to_fig = fig.transFigure.inverted()
+    renderer = fig.canvas.get_renderer()
+    img_box = to_fig.transform_bbox(ax_eq.get_images()[0].get_window_extent())
+    legend_box = to_fig.transform_bbox(subfig_plots.legends[0].get_window_extent())
+    fig.text(
+        img_box.x0, legend_box.y1, "a", fontsize=10, va="top", ha="left",
+        fontfamily=FIGURE_FONT, weight="bold",
+    )
+    plots_left = min(
+        to_fig.transform_bbox(ax.get_tightbbox(renderer)).x0 for ax in (ax_alpha, ax_beta)
+    )
+    x_sep = 0.5 * (img_box.x1 + plots_left)
+    fig.add_artist(Line2D(
+        [x_sep, x_sep], [0.02, legend_box.y1], transform=fig.transFigure,
+        color="0.75", lw=0.6,
+    ))
 
     # The PDF gets panel (a) as vector graphics when the diagram's PDF export exists
     # (reports/figures/ml-pws-diagram.pdf, printed from the SVG) and pypdf is installed;
