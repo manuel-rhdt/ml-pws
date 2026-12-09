@@ -34,7 +34,10 @@ dependencies = [
 # the paper's figures from committed results works without it, so it is kept out of
 # the default install -- mpi4py needs a working MPI toolchain to build.
 cluster = ["mpi4py>=4.0"]
-dev = ["pytest>=8.0", "nbstripout>=0.7"]
+# Fetching the checkpoints and generated datasets from the shared bucket (see
+# ml_pws/data/remote.py).  Optional because the figures rebuild from committed results.
+remote = ["fsspec>=2024.6", "s3fs>=2024.6"]
+dev = ["pytest>=8.0", "nbstripout>=0.7", "moto[server]>=5.0"]
 
 [build-system]
 requires = ["setuptools>=61.0"]

@@ -142,6 +142,38 @@ Deliberately excluded, with the consequence spelled out:
 | generated datasets (`data/*.h5`) | regenerable | run `make data` |
 | `experiments/archive/` | superseded runs, ~8 GB | none |
 
+`make data-deps` lists every data file the targets use, and `make non-git-deps` only those git
+does not track (generated datasets and checkpoints); both show whether each file is present on
+the machine you run them on.
+
+#### Shared copy of the non-git files
+
+The checkpoints and generated datasets are meant to live in an S3-compatible bucket (a public
+Backblaze B2 bucket works), described by `data-manifest.json`: the remote URI, its endpoint and
+the sha256 and size of every file. `ml_pws/data/remote.py` does the transfer with
+[fsspec](https://filesystem-spec.readthedocs.io/) and s3fs, the stack pandas, dask and xarray
+use. Install it with `pip install -e ".[remote]"`.
+
+```bash
+make pull-data                    # fetch what is missing or corrupt; correct files are kept
+make pull-data PULL=data/mixed_factor    # only these paths (globs or directory prefixes)
+make verify-data                  # offline check of local files against the manifest
+```
+
+Every download is checked against its sha256 before it replaces anything, so an interrupted
+or tampered transfer never leaves a partial file where an experiment reads it. Reading a public
+bucket needs no credentials. Publishing does (`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`;
+for Backblaze the application key id and key) and refuses to change a file that is already
+published, so a new version goes under a new prefix:
+
+```bash
+ML_PWS_DATA_REMOTE=s3://BUCKET/ml-pws/v1 \
+ML_PWS_DATA_ENDPOINT=https://s3.REGION.backblazeb2.com \
+  make push-data                  # upload what is present here; then commit data-manifest.json
+```
+
+From Python, `ml_pws.data.remote.ensure_local(path)` fetches a single file on demand.
+
 `models.duckdb` (7.6 MB) is the archival form of the training logs. It stores per-neuron
 correlations for **every** logged epoch of **every** run.
 
