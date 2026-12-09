@@ -15,6 +15,7 @@ from torch import Tensor
 
 from ml_pws.models.echo_state_network import EchoStateNetwork, ConditionalLSTM
 from ml_pws.models.nonlinear_latent_factor_model import NonlinearLatentFactorModel
+from ml_pws.models.multi_factor_model import NonlinearMultiFactorModel
 from ml_pws.models.gaussian_rnn import ConditionalGaussianRNN
 from ml_pws.models.neuron_models import ConditionalSpikeCNN, FactorizedSpikeCNN, shift_right
 
@@ -527,3 +528,57 @@ class NonlinearLatentFactorLikelihood:
         """
         x, _ = self.net.simulate(s[:, 0, :])  # simulate expects (N, T)
         return x.permute(0, 2, 1)             # (N, T, d) -> (N, d, T)
+
+
+class NonlinearMultiFactorLikelihood:
+    """LikelihoodModel wrapping NonlinearMultiFactorModel.
+
+    Model state: (z_hat, v), each (B*P, k), the posterior mean and variance of
+    the k latent factors given x(1:t) and s(1:t).
+    """
+
+    def __init__(self, net: NonlinearMultiFactorModel) -> None:
+        self.net = net
+
+    def initial_state(
+        self, n: int, device: torch.device | None = None
+    ) -> tuple[Tensor, Tensor]:
+        """Initialise at the stationary prior z(0) ~ N(0, I)."""
+        return (
+            torch.zeros(n, self.net.k, device=device),
+            torch.ones(n, self.net.k, device=device),
+        )
+
+    def log_prob(
+        self,
+        stimulus: Tensor,
+        observations: Tensor,
+        state: tuple,
+    ) -> tuple[Tensor, tuple[Tensor, Tensor]]:
+        """Per-step log p(x(t) | x(1:t-1), s(1:t)).
+
+        Args:
+            stimulus:     (B*P, m, T), with m = 1 for a scalar stimulus
+            observations: (B*P, d, T)
+            state:        (z_hat, v) or ()
+
+        Returns:
+            log_probs: (B*P, T)
+            state:     updated (z_hat, v)
+        """
+        batch, _, T = stimulus.shape
+        z_hat, v = state if state else self.initial_state(batch, device=stimulus.device)
+        log_probs = torch.zeros(batch, T, device=stimulus.device)
+        for t in range(T):
+            log_probs[:, t], z_hat, v = self.net.kalman_step(
+                observations[:, :, t],
+                stimulus[:, :, t] if self.net.vector_stimulus else stimulus[:, 0, t],
+                z_hat, v,
+            )
+        return log_probs, (z_hat, v)
+
+    @torch.no_grad()
+    def sample(self, s: Tensor) -> Tensor:
+        """Sample observations (N, d, T) given stimuli (N, m, T)."""
+        x, _ = self.net.simulate(s.permute(0, 2, 1) if self.net.vector_stimulus else s[:, 0, :])
+        return x.permute(0, 2, 1)

@@ -1,4 +1,4 @@
-.PHONY: data test test-slow esn-data esn-mi nonlinear-data nonlinear-mi nonlinear-mi-contrastive latent-factor-data latent-factor-mi latent-factor-mi-rank0 latent-factor-mi-rank1 latent-factor-mi-contrastive figures figure2 channel-capacity pbs-channel-capacity channel-capacity-sweep pbs-channel-capacity-sweep pbs-channel-capacity-grid pbs-neurons-train neurons-ingest neurons-pws pbs-neurons-pws neurons-pws-generative pbs-neurons-pws-generative neurons-data-study-config neurons-data-study pbs-neurons-data-study neurons-data-study-figure neurons-table neurons-poisson-figure neurons-pws-convergence neurons-pws-convergence-figure pbs-neurons-pws-convergence pbs-neurons-pws-convergence-singles neurons-pws-convergence-singles-figure neurons-channel-capacity-grid-figure neurons-pws-convergence-generative pbs-neurons-pws-convergence-generative neurons-mixture-sweep-config neurons-mixture-sweep pbs-neurons-mixture-sweep
+.PHONY: data test test-slow esn-data esn-mi nonlinear-data nonlinear-mi nonlinear-mi-contrastive latent-factor-data latent-factor-mi latent-factor-mi-rank0 latent-factor-mi-rank1 latent-factor-mi-contrastive multi-factor-pilot figures figure2 channel-capacity pbs-channel-capacity channel-capacity-sweep pbs-channel-capacity-sweep pbs-channel-capacity-grid pbs-neurons-train neurons-ingest neurons-pws pbs-neurons-pws neurons-pws-generative pbs-neurons-pws-generative neurons-data-study-config neurons-data-study pbs-neurons-data-study neurons-data-study-figure neurons-table neurons-poisson-figure neurons-pws-convergence neurons-pws-convergence-figure pbs-neurons-pws-convergence pbs-neurons-pws-convergence-singles neurons-pws-convergence-singles-figure neurons-channel-capacity-grid-figure neurons-pws-convergence-generative pbs-neurons-pws-convergence-generative neurons-mixture-sweep-config neurons-mixture-sweep pbs-neurons-mixture-sweep
 
 # Regenerate the synthetic input datasets the Figure 1 sweeps are computed from.
 # This was previously declared .PHONY with no rule at all, so the `make data` step the
@@ -165,6 +165,93 @@ LATENT_FACTOR_JSON_FILES_CONTRASTIVE := $(patsubst data/latent_factor/%.h5,exper
 latent-factor-mi-contrastive: $(LATENT_FACTOR_JSON_FILES_CONTRASTIVE)
 
 latent-factor-mi: latent-factor-mi-rank0 latent-factor-mi-rank1 latent-factor-mi-contrastive
+
+# --- Multi-factor model (high-dimensional output), pilot: d=20, k=3, N=1000 ---
+MULTI_FACTOR_PILOT_H5 := data/multi_factor/multi_factor_d20_k3_N1000.h5
+MULTI_FACTOR_PILOT_RANKS := 0 1 3
+MULTI_FACTOR_MI_FLAGS ?= --estimators DoE PWS ML-PWS \
+	--hidden-size 64 --num-layers 2 --n-epochs 400 --pws-particles 1024
+
+data/multi_factor/multi_factor_d20_k3_N%.h5:
+	python scripts/generate_multi_factor_dataset.py \
+		-o $@ --n-train $* --n-val 1000 --seq-len 100 \
+		--d 20 --alphas 1.0 -1.0 0.5 --seed 0
+
+experiments/multi_factor_pilot/rank%.json: $(MULTI_FACTOR_PILOT_H5)
+	mkdir -p $(@D)
+	python scripts/estimate_mi.py -i $< -o $@ $(MULTI_FACTOR_MI_FLAGS) --rank $*
+
+# Training-size sweep at the true rank (N=1000 is the pilot's rank3.json)
+experiments/multi_factor_pilot/rank3_N%.json: data/multi_factor/multi_factor_d20_k3_N%.h5
+	mkdir -p $(@D)
+	python scripts/estimate_mi.py -i $< -o $@ $(MULTI_FACTOR_MI_FLAGS) --rank 3
+
+# Output-dimension sweep at the true rank (d=20 is rank3_N5000.json)
+define multi_factor_d_rule
+data/multi_factor/multi_factor_d$(1)_k3_N5000.h5:
+	python scripts/generate_multi_factor_dataset.py \
+		-o $$@ --n-train 5000 --n-val 1000 --seq-len 100 \
+		--d $(1) --alphas 1.0 -1.0 0.5 --seed 0
+
+experiments/multi_factor_pilot/rank3_N5000_d$(1).json: data/multi_factor/multi_factor_d$(1)_k3_N5000.h5
+	mkdir -p $$(@D)
+	python scripts/estimate_mi.py -i $$< -o $$@ $$(MULTI_FACTOR_MI_FLAGS) --rank 3
+endef
+$(foreach d,3 10 50,$(eval $(call multi_factor_d_rule,$(d))))
+
+# Particle-number convergence of PWS and ML-PWS for any pilot result
+experiments/multi_factor_pilot/convergence/%.json: experiments/multi_factor_pilot/%.json
+	mkdir -p $(@D)
+	python scripts/pws_particle_convergence.py --result $< --output $@
+
+# Headline values: all validation trials at M=4096, from the saved models
+experiments/multi_factor_pilot/M4096/%.json: experiments/multi_factor_pilot/%.json
+	mkdir -p $(@D)
+	python scripts/pws_particle_convergence.py --result $< --output $@ \
+		--particles 4096 --n-trials 1000 --repeats 1
+
+# --- Mixed multi-factor model: 5-D stimulus, k=5, N=5000 ---
+MIXED_FACTOR_MI_FLAGS ?= $(MULTI_FACTOR_MI_FLAGS) --separate-checkpoints
+define mixed_factor_data
+data/mixed_factor/mixed_d$(1)_N5000.h5:
+	python scripts/generate_mixed_factor_dataset.py -o $$@ --d $(1)
+endef
+define mixed_factor_result
+experiments/mixed_factor/d$(1)_rank$(2).json: data/mixed_factor/mixed_d$(1)_N5000.h5
+	mkdir -p $$(@D)
+	python scripts/estimate_mi.py -i $$< -o $$@ $$(MIXED_FACTOR_MI_FLAGS) --rank $(2)
+endef
+$(foreach d,20 50,$(eval $(call mixed_factor_data,$(d))))
+$(foreach d,20 50,$(foreach r,0 1 2 4 5 8,$(eval $(call mixed_factor_result,$(d),$(r)))))
+
+# The same runs with gradient clipping, kept apart from the unclipped ones
+define mixed_factor_clip_result
+experiments/mixed_factor/clip5/d$(1)_rank$(2).json: data/mixed_factor/mixed_d$(1)_N5000.h5
+	mkdir -p $$(@D)
+	python scripts/estimate_mi.py -i $$< -o $$@ $$(MIXED_FACTOR_MI_FLAGS) --grad-clip 5 --rank $(2)
+endef
+$(foreach d,20 50,$(foreach r,0 1 2 4 5 8,$(eval $(call mixed_factor_clip_result,$(d),$(r)))))
+
+# Separable control (equal stimulus variances) for checking the particle filter
+data/mixed_factor/separable_d20.h5:
+	python scripts/generate_mixed_factor_dataset.py -o $@ --d 20 \
+		--n-train 8 --stim-variances 1 1 1 1 1
+
+experiments/mixed_factor/filter_check/%.json: data/mixed_factor/%.h5
+	mkdir -p $(@D)
+	python scripts/exact_filter_convergence.py --data $< --output $@
+
+experiments/mixed_factor/convergence/%.json: experiments/mixed_factor/%.json
+	mkdir -p $(@D)
+	python scripts/pws_particle_convergence.py --result $< --output $@
+
+# Headline values: all validation trials at M=8192, from the saved models
+experiments/mixed_factor/M8192/%.json: experiments/mixed_factor/%.json
+	mkdir -p $(@D)
+	python scripts/pws_particle_convergence.py --result $< --output $@ \
+		--particles 8192 --n-trials 1000 --repeats 1
+
+multi-factor-pilot: $(foreach r,$(MULTI_FACTOR_PILOT_RANKS),experiments/multi_factor_pilot/rank$(r).json)
 
 # All targets distributed across PBS array jobs — one entry per slot.
 # Array size: make -s print-PBS_N_JOBS  (prints the -J upper bound)

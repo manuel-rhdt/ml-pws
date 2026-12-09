@@ -1,6 +1,34 @@
+import math
+
 import torch
 import torch.nn as nn
 import torch.distributions as D
+
+
+def low_rank_gaussian_log_prob(
+    value: torch.Tensor,
+    mean: torch.Tensor,
+    log_diag: torch.Tensor,
+    cov_factor: torch.Tensor,
+) -> torch.Tensor:
+    """log N(value; mean, W W^T + diag(exp(log_diag))).
+
+    value, mean and log_diag have shape (..., D), cov_factor W has (..., D, rank).
+    Same result as LowRankMultivariateNormal(...).log_prob(value), but without
+    its error check on the Cholesky factorisation, which makes a GPU wait for
+    the host at every call.  A failed factorisation gives NaN instead.
+    """
+    diag = log_diag.exp()
+    wt_dinv = cov_factor.mT / diag.unsqueeze(-2)  # (..., rank, D)
+    capacitance = wt_dinv @ cov_factor
+    capacitance.diagonal(dim1=-1, dim2=-2).add_(1.0)  # I + W^T diag^-1 W
+    tril, info = torch.linalg.cholesky_ex(capacitance)
+    diff = value - mean
+    z = torch.linalg.solve_triangular(tril, wt_dinv @ diff.unsqueeze(-1), upper=False).squeeze(-1)
+    mahalanobis = (diff.square() / diag).sum(-1) - z.square().sum(-1)
+    log_det = 2.0 * tril.diagonal(dim1=-1, dim2=-2).log().sum(-1) + log_diag.sum(-1)
+    log_prob = -0.5 * (value.shape[-1] * math.log(2.0 * math.pi) + log_det + mahalanobis)
+    return log_prob.masked_fill(info != 0, float("nan"))
 
 
 class _GaussianLSTMCore(nn.Module):
@@ -43,27 +71,47 @@ class _GaussianLSTMCore(nn.Module):
             nn.init.normal_(self.output_layer.weight[2 * output_size :], std=0.01)
             nn.init.zeros_(self.output_layer.bias[2 * output_size :])
 
+    def _parameters_of_output(self, x, hc):
+        """Run the LSTM; return mean, log_diag, cov_factor (None if rank=0), (h, c)."""
+        lstm_out, (h_n, c_n) = self.lstm(x, hc)
+        out = self.output_layer(lstm_out) + self.skip(x)
+        mean = out[..., : self.output_size]
+        log_diag = out[..., self.output_size : 2 * self.output_size]
+        cov_factor = None
+        if self.rank > 0:
+            cov_flat = out[..., 2 * self.output_size :]
+            cov_factor = cov_flat.view(*cov_flat.shape[:-1], self.output_size, self.rank)
+        return mean, log_diag, cov_factor, (h_n, c_n)
+
+    @staticmethod
+    def _distribution(mean, log_diag, cov_factor) -> D.Distribution:
+        if cov_factor is None:
+            return D.Independent(D.Normal(mean, (log_diag * 0.5).exp()), 1)
+        return D.LowRankMultivariateNormal(
+            loc=mean,
+            cov_factor=cov_factor,
+            cov_diag=log_diag.exp(),
+        )
+
     def forward(
         self,
         x: torch.Tensor,
         hc: tuple[torch.Tensor, torch.Tensor] | None = None,
     ) -> tuple[D.Distribution, tuple[torch.Tensor, torch.Tensor]]:
-        lstm_out, (h_n, c_n) = self.lstm(x, hc)
-        out = self.output_layer(lstm_out) + self.skip(x)
-        mean = out[..., : self.output_size]
-        log_diag = out[..., self.output_size : 2 * self.output_size]
-        if self.rank == 0:
-            std = (log_diag * 0.5).exp()
-            dist = D.Independent(D.Normal(mean, std), 1)
-        else:
-            cov_flat = out[..., 2 * self.output_size :]
-            cov_factor = cov_flat.view(*cov_flat.shape[:-1], self.output_size, self.rank)
-            dist = D.LowRankMultivariateNormal(
-                loc=mean,
-                cov_factor=cov_factor,
-                cov_diag=log_diag.exp(),
-            )
-        return dist, (h_n, c_n)
+        mean, log_diag, cov_factor, state = self._parameters_of_output(x, hc)
+        return self._distribution(mean, log_diag, cov_factor), state
+
+    def log_prob(
+        self,
+        x: torch.Tensor,
+        target: torch.Tensor,
+        hc: tuple[torch.Tensor, torch.Tensor] | None = None,
+    ) -> tuple[torch.Tensor, tuple[torch.Tensor, torch.Tensor]]:
+        """Like forward(), but return log p(target) directly (used when filtering)."""
+        mean, log_diag, cov_factor, state = self._parameters_of_output(x, hc)
+        if cov_factor is None:
+            return self._distribution(mean, log_diag, None).log_prob(target), state
+        return low_rank_gaussian_log_prob(target, mean, log_diag, cov_factor), state
 
 
 class GaussianRNN(nn.Module):
@@ -174,9 +222,10 @@ class ConditionalGaussianRNN(nn.Module):
             lp:     (N,) log p(x_t | s_t, x_{t-1})
         """
         inp = torch.cat([s_t, x_prev], dim=-1).unsqueeze(1)
-        hc0 = (hc[0].transpose(0, 1), hc[1].transpose(0, 1)) if hc is not None else None
-        dist, (h_n, c_n) = self._core(inp, hc0)
-        lp = dist.log_prob(x_t.unsqueeze(1)).squeeze(1)  # (N,)
+        # cuDNN needs a contiguous state (a no-op when it already is one)
+        hc0 = tuple(v.transpose(0, 1).contiguous() for v in hc) if hc is not None else None
+        lp, (h_n, c_n) = self._core.log_prob(inp, x_t.unsqueeze(1), hc0)
+        lp = lp.squeeze(1)  # (N,)
         return (h_n.transpose(0, 1), c_n.transpose(0, 1)), lp
 
     def log_probability(self, s: torch.Tensor, x: torch.Tensor) -> torch.Tensor:

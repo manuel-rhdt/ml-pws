@@ -135,6 +135,19 @@ def _read_hmm(grp: h5py.Group):
     return model
 
 
+def _write_independent_ar1(grp: h5py.Group, model) -> None:
+    grp.attrs["tau"] = model.tau
+    grp.create_dataset("variances", data=model.variances.numpy())
+
+
+def _read_independent_ar1(grp: h5py.Group):
+    from ml_pws.models.multi_factor_model import IndependentAR1Stimulus
+    return IndependentAR1Stimulus(
+        tau=float(_attrs(grp)["tau"]),
+        variances=torch.from_numpy(grp["variances"][:]),
+    )
+
+
 # ---------------------------------------------------------------------------
 # Likelihood writers / readers
 # ---------------------------------------------------------------------------
@@ -221,6 +234,30 @@ def _read_nonlinear_latent_factor(grp: h5py.Group):
     return NonlinearLatentFactorLikelihood(net)
 
 
+def _write_nonlinear_multi_factor(grp: h5py.Group, model) -> None:
+    """Write NonlinearMultiFactorModel parameters to the group."""
+    grp.attrs["tau_z"] = model.tau_z
+    grp.attrs["ell"]   = model.ell
+    grp.attrs["sigma"] = model.sigma
+    grp.create_dataset("alphas", data=model.alphas.numpy())
+    grp.create_dataset("loadings", data=model.loadings.numpy())
+
+
+def _read_nonlinear_multi_factor(grp: h5py.Group):
+    """Reconstruct NonlinearMultiFactorLikelihood from stored parameters."""
+    from ml_pws.models.multi_factor_model import NonlinearMultiFactorModel
+    from ml_pws.mutual_information.protocols import NonlinearMultiFactorLikelihood
+    attrs = _attrs(grp)
+    net = NonlinearMultiFactorModel(
+        tau_z=float(attrs["tau_z"]),
+        alphas=torch.from_numpy(grp["alphas"][:]),
+        ell=float(attrs["ell"]),
+        sigma=float(attrs["sigma"]),
+        loadings=torch.from_numpy(grp["loadings"][:]),
+    )
+    return NonlinearMultiFactorLikelihood(net)
+
+
 # ---------------------------------------------------------------------------
 # Registries
 # ---------------------------------------------------------------------------
@@ -242,6 +279,11 @@ _STIMULUS_REGISTRY: dict[str, _RegistryEntry] = {
         "cls": None,
         "write": _write_hmm,
         "read": _read_hmm,
+    },
+    "independent_ar1": {
+        "cls": None,
+        "write": _write_independent_ar1,
+        "read": _read_independent_ar1,
     },
 }
 
@@ -266,6 +308,11 @@ _LIKELIHOOD_REGISTRY: dict[str, _RegistryEntry] = {
         "write": _write_nonlinear_latent_factor,
         "read": _read_nonlinear_latent_factor,
     },
+    "nonlinear_multi_factor": {
+        "cls": None,
+        "write": _write_nonlinear_multi_factor,
+        "read": _read_nonlinear_multi_factor,
+    },
 }
 
 # Mapping from class to type-key for save dispatch (populated lazily on first save call)
@@ -280,6 +327,7 @@ _CLASS_MAP_INITIALIZERS = {
             "harmonic_oscillator": ("ml_pws.models.neuron_models", "StochasticHarmonicOscillator"),
             "sos_ar":              ("ml_pws.models.arma_stimulus",   "ARMAStimulus"),
             "hmm":                 ("ml_pws.models.hmm_ar_models",  "HMMStimulusModel"),
+            "independent_ar1":     ("ml_pws.models.multi_factor_model", "IndependentAR1Stimulus"),
         },
     ),
     "_likelihood": (
@@ -290,6 +338,7 @@ _CLASS_MAP_INITIALIZERS = {
             "esn":      ("ml_pws.models.echo_state_network",  "EchoStateNetwork"),
             "ar2":      ("ml_pws.models.hmm_ar_models",       "AR2Channel"),
             "nonlinear_latent_factor": ("ml_pws.models.nonlinear_latent_factor_model", "NonlinearLatentFactorModel"),
+            "nonlinear_multi_factor": ("ml_pws.models.multi_factor_model", "NonlinearMultiFactorModel"),
         },
     ),
 }

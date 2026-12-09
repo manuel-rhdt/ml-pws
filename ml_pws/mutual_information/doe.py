@@ -18,6 +18,9 @@ class DoeEstimator(L.LightningModule):
         num_layers:    number of stacked RNN layers.
         learning_rate: Adam learning rate.
         rank:          rank of the low-rank covariance factor (0 = diagonal).
+        grad_clip:     maximum gradient norm, applied to each network separately
+                       so that a spike in one does not shrink the other's update.
+                       None disables clipping.
     """
 
     def __init__(
@@ -29,10 +32,12 @@ class DoeEstimator(L.LightningModule):
         learning_rate: float = 1e-3,
         dropout: float = 0.05,
         rank: int = 0,
+        grad_clip: float | None = None,
     ):
         super().__init__()
         self.save_hyperparameters()
         self.learning_rate = learning_rate
+        self.grad_clip = grad_clip
         self.conditional_model = ConditionalGaussianRNN(
             input_dim, output_dim, hidden_dim, num_layers, dropout=dropout, rank=rank
         )
@@ -62,7 +67,18 @@ class DoeEstimator(L.LightningModule):
         loss = -(lp_c + lp_m).mean()
         mi = (lp_c - lp_m).sum(dim=-1).mean()
         self.log("val_loss", loss, prog_bar=True)
+        # The two networks share no weights, so each can be selected on its own loss
+        self.log("val_loss_cond", -lp_c.mean())
+        self.log("val_loss_marg", -lp_m.mean())
         self.log("val_mi", mi, prog_bar=True)
+
+    def on_before_optimizer_step(self, optimizer):
+        if self.grad_clip is None:
+            return
+        for name, net in (("cond", self.conditional_model), ("marg", self.marginal_model)):
+            norm = torch.nn.utils.clip_grad_norm_(net.parameters(), self.grad_clip)
+            if self._trainer is not None:
+                self.log(f"grad_norm_{name}", norm)  # norm before clipping
 
     def configure_optimizers(self):
         return torch.optim.Adam(self.parameters(), lr=self.learning_rate)
