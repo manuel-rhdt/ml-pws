@@ -3,8 +3,9 @@ name: reproducibility
 # Checks that the published data (public B2 bucket, described by data-manifest.json)
 # reproduces the results recorded in the repository:
 #
-#   reproduce  a generated dataset regenerates from its seed, and the published
-#              checkpoints reproduce the recorded DoE estimates (tests/test_reproducibility.py)
+#   reproduce  a generated dataset regenerates from its seed, the published checkpoints
+#              reproduce the recorded DoE estimates, and the published rate CSVs rebuild
+#              models.duckdb (tests/test_reproducibility.py)
 #   integrity  every file in the bucket downloads and matches its sha256 (manual only)
 #
 # `reproduce` runs when the manifest, the model or data code, or these checks change,
@@ -16,6 +17,7 @@ on:
       - data-manifest.json
       - ml_pws/**
       - scripts/generate_*.py
+      - scripts/neurons/ingest_models.py
       - scripts/check_reproduction.py
       - tests/test_reproducibility.py
       - .github/workflows/reproducibility.yml
@@ -38,6 +40,7 @@ jobs:
         with:
           path: |
             data/**/*.h5
+            data/*.tar.xz
             experiments/**/*.ckpt
           key: repro-data-${{ hashFiles('data-manifest.json') }}
       # The tests fetch what they need from the bucket and verify each file's sha256.
@@ -58,6 +61,7 @@ jobs:
         with:
           path: |
             data/**/*.h5
+            data/*.tar.xz
             experiments/**/*.ckpt
           key: all-data-${{ hashFiles('data-manifest.json') }}
       - run: make pull-data

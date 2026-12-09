@@ -138,7 +138,7 @@ Deliberately excluded, with the consequence spelled out:
 | excluded | why | consequence |
 |---|---|---|
 | model checkpoints (`*.ckpt`, 600+ files) | ~2.5 GB | the 85 behind the reported results are in the data bucket (`make pull-data`, below); `neurons-table` and any target that re-runs another model need a retrain |
-| per-epoch rate CSVs (`*/rates/epoch=*.csv`, 1928 files, 125 MB) | superseded by `models.duckdb` | `models.duckdb` cannot be rebuilt from a clone |
+| per-epoch rate CSVs (`experiments/neurons/*/version_*/rates/epoch=*.csv`, 802 files, 1.3 GB) | superseded by `models.duckdb` | published as one 52 MB archive: `make neuron-rates`, then `rm models.duckdb && make models.duckdb` rebuilds the database |
 | generated datasets (`data/**/*.h5`) | regenerable | run `make data`, or `make pull-data` for the published copies |
 
 `make data-deps` lists every data file the targets use, and `make non-git-deps` only those git
@@ -147,7 +147,8 @@ the machine you run them on.
 
 #### Shared copy of the non-git files
 
-The 79 generated datasets and the 85 checkpoints behind the reported results (619 MB) are in a
+The 79 generated datasets, the 85 checkpoints behind the reported results and the archive of
+per-epoch rate CSVs (671 MB) are in a
 public Backblaze B2 bucket (`s3://rhdt-research-data/ml-pws/v1`), described by
 `data-manifest.json`: the remote URI, its endpoint and the sha256 and size of every file. `ml_pws/data/remote.py` does the transfer with
 [fsspec](https://filesystem-spec.readthedocs.io/) and s3fs, the stack pandas, dask and xarray
@@ -175,8 +176,9 @@ From Python, `ml_pws.data.remote.ensure_local(path)` fetches a single file on de
 
 CI checks that the published data reproduces the recorded results
 (`.github/workflows/reproducibility.yml`; locally `pytest -m repro`). A generated dataset
-must regenerate from its seed, and the published checkpoints must reproduce the recorded
-DoE estimates of the mixed-factor figure (`scripts/check_reproduction.py`) to 1e-3 nats.
+must regenerate from its seed, the published checkpoints must reproduce the recorded
+DoE estimates of the mixed-factor figure (`scripts/check_reproduction.py`) to 1e-3 nats, and
+the published rate CSVs must rebuild `models.duckdb` exactly.
 A manually triggered job downloads every file in the bucket and verifies its sha256. The
 particle-filter estimates are Monte Carlo averages and are not compared.
 
