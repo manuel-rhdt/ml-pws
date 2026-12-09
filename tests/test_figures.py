@@ -101,3 +101,25 @@ def test_figure2_builds_from_committed_database(tmp_path):
     if proc.returncode != 0:
         pytest.fail(f"figure2.py failed:\n{proc.stdout}\n{proc.stderr}")
     assert out.is_file() and out.stat().st_size > 20_000
+
+
+def test_generative_convergence_figure_builds(tmp_path):
+    """The flags `make neurons-pws-convergence-generative-figure` passes are accepted.
+
+    The Makefile once passed --label and --min-duration, which the script did not
+    define, so the target failed from a clean clone and nothing noticed.
+    """
+    out = tmp_path / "generative.pdf"
+    proc = subprocess.run(
+        [
+            sys.executable, str(REPO_ROOT / "scripts" / "neurons" / "pws_convergence_figure.py"),
+            "--results", str(EXPERIMENTS / "neurons" / "joint_neurons" / "version_22"
+                            / "pws_generative_convergence_expstim.json"),
+            "--label", "generative estimate (experimental stimulus)",
+            "--min-duration", "0.0", "--max-duration", "1.0", "--fit-step", "0.2",
+            "--out", str(out),
+        ],
+        cwd=REPO_ROOT, capture_output=True, text=True,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
+    assert out.stat().st_size > 10_000
