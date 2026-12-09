@@ -1,6 +1,6 @@
 """Figure 1 of the manuscript: method diagram plus three benchmark panels.
 
-    a  ML-PWS schematic (exported from scripts/ml-pws-diagram.drawio)
+    a  ML-PWS schematic (exported from scripts/ml-pws-diagram.svg)
     b  MI vs. alpha  (signal-to-noise) on the nonlinear model
     c  MI vs. beta   (nonlinearity)    on the nonlinear model
     d  MI vs. amount of training data  on the latent-factor model
@@ -308,7 +308,7 @@ def main(argv=None):
     )
     parser.add_argument(
         "--diagram", type=Path, default=Path("reports/figures/ml-pws-diagram.png"),
-        help="Panel (a) image, exported from scripts/ml-pws-diagram.drawio "
+        help="Panel (a) image, exported from scripts/ml-pws-diagram.svg "
              "(default: reports/figures/ml-pws-diagram.png)",
     )
     args = parser.parse_args(argv)
