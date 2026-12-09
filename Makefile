@@ -299,7 +299,8 @@ pull-data:
 verify-data:
 	python -m ml_pws.data.remote verify $(PULL)
 
-push-data:
+# Builds the rate-CSV archive first when the CSVs are on this machine (the cluster).
+push-data: $(if $(wildcard experiments/neurons/*/version_*/rates),$(NEURON_RATES))
 	$(DATA_DEPS_CMD) --untracked-only --paths | python -m ml_pws.data.remote push -
 
 $(NEURON_RATES):
