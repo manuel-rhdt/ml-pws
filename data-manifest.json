@@ -3,6 +3,10 @@
  "remote": "s3://rhdt-research-data/ml-pws/v1",
  "endpoint_url": "https://s3.eu-central-003.backblazeb2.com",
  "files": {
+  "data/data_study_rates.tar.xz": {
+   "sha256": "05061749dadaf52983420c5a31f80d86f137e48854ab82b3f0ec7c2a049ea6b0",
+   "size": 9729104
+  },
   "data/echo_state_network/esn_sr1.0_in0.1_T20.h5": {
    "sha256": "3440773dba3e92710724c91f8c6cdeb4c9e90d02f70cb5718714b492f60d5fc8",
    "size": 602648
