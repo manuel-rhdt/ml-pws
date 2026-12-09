@@ -697,21 +697,22 @@ figures: reports/figures/ml_pws_fig_1.png reports/figures/figure2.png
 # them would let `make figures` silently launch 400-epoch training runs to regenerate a
 # missing one. figure1.py fails with the list of missing inputs instead.
 #
-# Nor does it depend on ml-pws-diagram.png below. That PNG is committed and its .drawio
+# Nor does it depend on ml-pws-diagram.png below. That PNG is committed and its .svg
 # source is often newer, so making it a prerequisite meant `make figures` tried to
-# re-export it and failed on any machine without the drawio CLI.
+# re-export it and failed on any machine without an SVG converter.
 reports/figures/ml_pws_fig_1.png: scripts/figure1.py
 	python scripts/figure1.py
 
-# Panel (a) of Figure 1. The export needs the drawio CLI, which is not part of the Python
-# environment, so the PNG is committed and this rule exists only to refresh it after
-# editing the source: `make reports/figures/ml-pws-diagram.png`. Nothing depends on it.
-reports/figures/ml-pws-diagram.png: scripts/ml-pws-diagram.drawio
-	@command -v drawio >/dev/null || { \
-	  echo "drawio CLI not found. $@ is committed, so this is only needed after editing $<."; \
-	  echo "Install drawio, or export manually: File > Export as > PNG, zoom 200%."; \
+# Panel (a) of Figure 1, rendered from its SVG source (text in Noto Sans, so install it
+# first). The PNG and its vector twin ml-pws-diagram.pdf (printed from the same SVG; figure1.py
+# overlays it on the PDF when pypdf is installed) are committed and this rule exists only to refresh it after editing the
+# source: `make reports/figures/ml-pws-diagram.png`. Nothing depends on it.
+reports/figures/ml-pws-diagram.png: scripts/ml-pws-diagram.svg
+	@command -v rsvg-convert >/dev/null || { \
+	  echo "rsvg-convert not found. $@ is committed, so this is only needed after editing $<."; \
+	  echo "Install librsvg, or export the SVG to PNG at 2x by hand."; \
 	  exit 1; }
-	drawio --export --format png --scale 2 --output $@ $<
+	rsvg-convert --zoom 2 --output $@ $<
 
 figure2: reports/figures/figure2.png
 
