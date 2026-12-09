@@ -185,6 +185,9 @@ def plot_equations(ax):
 
 
 FIGURE_FONT = "Noto Sans"
+# Width of panel (a) relative to (b) and (d): wide enough that the diagram's labels print
+# at >= 7 pt when the figure is set at its native 510 pt width.
+PANEL_A_RATIO = 1.1
 
 
 def setup_plot_style():
@@ -335,12 +338,14 @@ def main(argv=None):
     # Setup plot
     width, height = setup_plot_style()
     fig = plt.figure(figsize=(width, height), layout="constrained")
-    gs = gridspec.GridSpec(2, 3, figure=fig, width_ratios=[1.3, 1, 1])
-
-    ax_eq = fig.add_subplot(gs[:, 0])
-    ax_alpha = fig.add_subplot(gs[0, 1])
-    ax_beta = fig.add_subplot(gs[1, 1])
-    ax_latent = fig.add_subplot(gs[:, 2])
+    # Panel (a) takes the full figure height; the legend sits above (b-d) only, so the
+    # diagram can be printed large enough for its labels to stay >= 7 pt.
+    subfig_eq, subfig_plots = fig.subfigures(1, 2, width_ratios=[PANEL_A_RATIO, 2])
+    ax_eq = subfig_eq.add_subplot()
+    gs = gridspec.GridSpec(2, 2, figure=subfig_plots)
+    ax_alpha = subfig_plots.add_subplot(gs[0, 0])
+    ax_beta = subfig_plots.add_subplot(gs[1, 0])
+    ax_latent = subfig_plots.add_subplot(gs[:, 1])
 
     ax_eq.imshow(mpimg.imread(diagram))
     ax_eq.axis("off")
@@ -358,10 +363,10 @@ def main(argv=None):
             if l not in seen and l in label_order:
                 seen[l] = h
     sorted_pairs = sorted(seen.items(), key=lambda x: label_order[x[0]])
-    fig.legend(
+    subfig_plots.legend(
         [h for _, h in sorted_pairs],
         [l for l, _ in sorted_pairs],
-        ncols=4,
+        ncols=3,
         loc="outside upper center",
     )
 
@@ -378,13 +383,55 @@ def main(argv=None):
             weight="bold",
         )
 
-    # dpi applies to the raster panel (a) inside the PDF; the PNG keeps the figure
-    # default, as in the published version.
-    for suffix, kwargs in (("pdf", {"dpi": 300}), ("png", {})):
-        path = args.out_dir / f"ml_pws_fig_1.{suffix}"
-        fig.savefig(path, **kwargs)
-        print(f"wrote {path}")
+    # The PDF gets panel (a) as vector graphics when the diagram's PDF export exists
+    # (reports/figures/ml-pws-diagram.pdf, printed from the SVG) and pypdf is installed;
+    # otherwise it embeds the raster PNG at 300 dpi. The PNG keeps the figure default.
+    fig.canvas.draw()
+    image = ax_eq.get_images()[0]
+    diagram_pdf = diagram.with_suffix(".pdf")
+    vector = diagram_pdf.is_file() and _have_pypdf()
+    if not vector:
+        warnings.warn(
+            f"panel (a) of the PDF is raster: needs {diagram_pdf} and pypdf", stacklevel=1
+        )
+    pdf_path = args.out_dir / "ml_pws_fig_1.pdf"
+    if vector:
+        bbox = image.get_window_extent()
+        extent_pt = [v * 72 / fig.dpi for v in (bbox.x0, bbox.y0, bbox.width, bbox.height)]
+        image.set_visible(False)
+        fig.savefig(pdf_path)
+        image.set_visible(True)
+        _overlay_pdf(pdf_path, diagram_pdf, extent_pt)
+    else:
+        fig.savefig(pdf_path, dpi=300)
+    print(f"wrote {pdf_path}")
+    path = args.out_dir / "ml_pws_fig_1.png"
+    fig.savefig(path)
+    print(f"wrote {path}")
     return fig
+
+
+def _have_pypdf() -> bool:
+    try:
+        import pypdf  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+def _overlay_pdf(fig_pdf: Path, diagram_pdf: Path, extent_pt) -> None:
+    """Draw the one-page diagram_pdf into the box extent_pt = (x0, y0, w, h) of fig_pdf."""
+    from pypdf import PdfReader, PdfWriter, Transformation
+
+    writer = PdfWriter(clone_from=PdfReader(fig_pdf))
+    page = writer.pages[0]
+    diagram_page = PdfReader(diagram_pdf).pages[0]
+    x0, y0, w, h = extent_pt
+    sx = w / float(diagram_page.mediabox.width)
+    sy = h / float(diagram_page.mediabox.height)
+    page.merge_transformed_page(diagram_page, Transformation().scale(sx, sy).translate(x0, y0))
+    with open(fig_pdf, "wb") as f:
+        writer.write(f)
 
 
 if __name__ == "__main__":

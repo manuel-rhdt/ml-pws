@@ -704,7 +704,8 @@ reports/figures/ml_pws_fig_1.png: scripts/figure1.py
 	python scripts/figure1.py
 
 # Panel (a) of Figure 1, rendered from its SVG source (text in Noto Sans, so install it
-# first). The PNG is committed and this rule exists only to refresh it after editing the
+# first). The PNG and its vector twin ml-pws-diagram.pdf (printed from the same SVG; figure1.py
+# overlays it on the PDF when pypdf is installed) are committed and this rule exists only to refresh it after editing the
 # source: `make reports/figures/ml-pws-diagram.png`. Nothing depends on it.
 reports/figures/ml-pws-diagram.png: scripts/ml-pws-diagram.svg
 	@command -v rsvg-convert >/dev/null || { \
