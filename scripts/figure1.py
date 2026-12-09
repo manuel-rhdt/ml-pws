@@ -368,6 +368,7 @@ def main(argv=None):
         [l for l, _ in sorted_pairs],
         ncols=4,
         loc="outside lower center",
+        frameon=False,
     )
 
     for ax, label in zip([ax_alpha, ax_beta, ax_latent], ["b", "c", "d"]):
@@ -383,11 +384,9 @@ def main(argv=None):
             weight="bold",
         )
 
-    # Panel label (a) on the same baseline as (b) and (d), at the left edge of the
-    # diagram, and a thin rule between the diagram column and panels (b-d).
+    # Panel label (a) on the same baseline as (b) and (d), at the left edge of the diagram.
     fig.canvas.draw()
     to_fig = fig.transFigure.inverted()
-    renderer = fig.canvas.get_renderer()
     img_box = to_fig.transform_bbox(ax_eq.get_images()[0].get_window_extent())
     alpha_box = to_fig.transform_bbox(ax_alpha.get_window_extent())
     label_y = alpha_box.y1 + 0.01 * alpha_box.height
@@ -395,14 +394,6 @@ def main(argv=None):
         img_box.x0, label_y, "a", fontsize=10, va="bottom", ha="left",
         fontfamily=FIGURE_FONT, weight="bold",
     )
-    plots_left = min(
-        to_fig.transform_bbox(ax.get_tightbbox(renderer)).x0 for ax in (ax_alpha, ax_beta)
-    )
-    x_sep = 0.5 * (img_box.x1 + plots_left)
-    fig.add_artist(Line2D(
-        [x_sep, x_sep], [0.02, 0.98], transform=fig.transFigure,
-        color="0.75", lw=0.6,
-    ))
 
     # The PDF gets panel (a) as vector graphics when the diagram's PDF export exists
     # (reports/figures/ml-pws-diagram.pdf, printed from the SVG) and pypdf is installed;
