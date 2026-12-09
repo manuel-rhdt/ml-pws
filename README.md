@@ -62,7 +62,7 @@ Everything a figure needs is committed, so the first tier works from a clean clo
 git clone https://github.com/manuel-rhdt/ml-pws.git && cd ml-pws
 uv sync && uv pip install -e .     # or: conda env create -f environment.yml
 make figures                       # -> reports/figures/ml_pws_fig_1.*, figure2.*
-pytest                             # ~20 s
+pytest                             # ~1-2 min
 ```
 
 ### Reproduction map
@@ -72,7 +72,7 @@ pytest                             # ~20 s
 | output | target | script | inputs |
 |---|---|---|---|
 | `reports/figures/ml_pws_fig_1.*` | `make figures` | `scripts/figure1.py` | `experiments/nonlinear_model{,_contrastive}/`, `experiments/latent_factor_*/`, `reports/figures/ml-pws-diagram.png` |
-| `reports/figures/figure2.*` | `make figure2` | `scripts/neurons/figure2.py` | `models.duckdb`, `data/barmovie0113extended.data`, `experiments/neurons/joint_neurons/version_22/{channel_capacity_grid,pws_convergence.json}` |
+| `reports/figures/figure2.*` | `make figure2` | `scripts/neurons/figure2.py` | `models.duckdb`, `data/barmovie0113extended.data`, `experiments/neurons/joint_neurons/version_22/{channel_capacity_grid,pws_convergence.json,pws_generative_convergence_grid_optimum.json}` |
 | `reports/tables/neuron_table.tex` | `make neurons-table` | `scripts/neurons/neuron_table.py` | `models.duckdb` + checkpoints¹ |
 | `reports/figures/data_study.*` | `make neurons-data-study-figure` | `scripts/neurons/data_study_figure.py` | `experiments/neurons_data_study/`¹ |
 | `reports/figures/neurons/poisson_assumption.pdf` | `make neurons-poisson-figure` | `scripts/neurons/poisson_assumption_figure.py` | `data/barmovie0113extended.data` |
@@ -116,7 +116,7 @@ recording the neuron indices, hyperparameters, and git commit of the run.
 
 ## Data
 
-`data/barmovie0113extended.data` (9.1 MB, MATLAB format) holds recordings from
+`data/barmovie0113extended.data` (9.5 MB, MATLAB format) holds recordings from
 **salamander retinal ganglion cells** responding to a dark horizontal bar moving
 stochastically in the vertical direction, from **Marre et al. (2015)**. Spike trains of 50
 neurons are used. The stimulus is an underdamped particle in a harmonic well, so the input
@@ -137,9 +137,9 @@ Deliberately excluded, with the consequence spelled out:
 
 | excluded | why | consequence |
 |---|---|---|
-| model checkpoints (`*.ckpt`, 2500+ files) | tens of GB | `neurons-table` and any target that re-runs a model need a retrain |
+| model checkpoints (`*.ckpt`, 2500+ files) | tens of GB | the 85 behind the reported results are in the data bucket (`make pull-data`, below); `neurons-table` and any target that re-runs another model need a retrain |
 | per-epoch rate CSVs (`*/rates/epoch=*.csv`, 1928 files, 125 MB) | superseded by `models.duckdb` | `models.duckdb` cannot be rebuilt from a clone |
-| generated datasets (`data/*.h5`) | regenerable | run `make data` |
+| generated datasets (`data/**/*.h5`) | regenerable | run `make data`, or `make pull-data` for the published copies |
 | `experiments/archive/` | superseded runs, ~8 GB | none |
 
 `make data-deps` lists every data file the targets use, and `make non-git-deps` only those git
@@ -148,9 +148,9 @@ the machine you run them on.
 
 #### Shared copy of the non-git files
 
-The checkpoints and generated datasets are meant to live in an S3-compatible bucket (a public
-Backblaze B2 bucket works), described by `data-manifest.json`: the remote URI, its endpoint and
-the sha256 and size of every file. `ml_pws/data/remote.py` does the transfer with
+The 79 generated datasets and the 85 checkpoints behind the reported results (619 MB) are in a
+public Backblaze B2 bucket (`s3://rhdt-research-data/ml-pws/v1`), described by
+`data-manifest.json`: the remote URI, its endpoint and the sha256 and size of every file. `ml_pws/data/remote.py` does the transfer with
 [fsspec](https://filesystem-spec.readthedocs.io/) and s3fs, the stack pandas, dask and xarray
 use. Install it with `pip install -e ".[remote]"`.
 
@@ -181,7 +181,7 @@ DoE estimates of the mixed-factor figure (`scripts/check_reproduction.py`) to 1e
 A manually triggered job downloads every file in the bucket and verifies its sha256. The
 particle-filter estimates are Monte Carlo averages and are not compared.
 
-`models.duckdb` (7.6 MB) is the archival form of the training logs. It stores per-neuron
+`models.duckdb` (7.9 MB) is the archival form of the training logs. It stores per-neuron
 correlations for **every** logged epoch of **every** run.
 
 ---
@@ -203,12 +203,14 @@ conda activate ml-pws
 ```
 
 Requires Python ≥ 3.11. MPI is only needed for the cluster entry points and is an
-optional extra: `pip install -e ".[cluster]"`. Development tools (pytest, nbstripout):
-`pip install -e ".[dev]"`.
+optional extra: `pip install -e ".[cluster]"`. Development tools (pytest, nbstripout, moto):
+`pip install -e ".[dev]"`. Downloading the published data: `pip install -e ".[remote]"`.
 
 Figure 1 uses the **Noto Sans** typeface. Without it matplotlib substitutes silently,
-so `figure1.py` warns; install `fonts-noto` (Debian/Ubuntu) or
-`conda install -c conda-forge font-ttf-noto` to match the published figure.
+so `figure1.py` warns; use a current release (`conda install -c conda-forge font-ttf-noto`, or
+the static fonts from [notofonts](https://github.com/notofonts/latin-greek-cyrillic/releases)).
+Debian/Ubuntu's `fonts-noto` ships a 2020 version without the minus sign (U+2212), so negative
+exponents on the log axes of Figure 2 render as boxes.
 
 ---
 

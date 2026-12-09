@@ -2,7 +2,7 @@
 
 ```bash
 pip install -e ".[dev]"
-pytest                 # fast suite (~20 s), the default
+pytest                 # fast suite (~1-2 min), the default
 pytest -m slow         # neural-estimator benchmarks (minutes)
 ./tests/test_neurons_scripts.sh   # end-to-end neuron pipeline; needs the dataset
 ```
