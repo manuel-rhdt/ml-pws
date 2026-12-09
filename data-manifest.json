@@ -151,6 +151,10 @@
    "sha256": "a54aa979b71c4650afa20ef20db926a87f099200fd588505db307230c4bfbda1",
    "size": 122416032
   },
+  "data/neuron_rates.tar.xz": {
+   "sha256": "af478b4ecde42e385fc1d07db74d9719d98d5b0d3f9c400f22440c580d8cdb1a",
+   "size": 51921704
+  },
   "data/nonlinear_model/nonlinear_alpha0.1.h5": {
    "sha256": "b64b4ab538c47bb2eb57865bb4227f54924572373ea461855837aba963950bd8",
    "size": 494928
