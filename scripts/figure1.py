@@ -31,7 +31,7 @@ ESTIMATOR_STYLES = {
         color="black",
         linestyle="-",
         marker="None",
-        linewidth=2.0,
+        linewidth=1.5,
         label="ground truth",
         zorder=10,
     ),
@@ -137,6 +137,22 @@ def _load_nonlinear_sweep(experiments_dir: Path, missing: list[Path], param: str
     if missing:
         return None, None
     return df, df_contrastive
+
+
+# Upper bound of the InfoNCE estimate, ln N for N candidate pairs per comparison (the
+# batch size), drawn in panels (b, c).
+CEILING_STYLE = dict(color="0.25", linestyle=":", linewidth=1.2, label="ln $N$ ceiling")
+
+
+def contrastive_batch_size(experiments_dir: Path) -> int:
+    """Batch size N of the nonlinear-model contrastive runs (must be the same for all)."""
+    sizes = {
+        json.loads(path.read_text())["params"]["batch_size"]
+        for path in (experiments_dir / "nonlinear_model_contrastive").glob("nonlinear_*.json")
+    }
+    if len(sizes) != 1:
+        raise SystemExit(f"error: contrastive runs use different batch sizes {sizes}")
+    return sizes.pop()
 
 
 def load_alpha_data(experiments_dir: Path, missing: list[Path]):
@@ -351,6 +367,9 @@ def main(argv=None):
     ax_eq.axis("off")
     plot_alpha(ax_alpha, df_alpha, df_alpha_contrastive)
     plot_beta(ax_beta, df_beta, df_beta_contrastive)
+    ceiling_bits = np.log(contrastive_batch_size(args.experiments_dir)) / np.log(2)
+    for ax in (ax_alpha, ax_beta):
+        ax.axhline(ceiling_bits, zorder=1, **CEILING_STYLE)
     plot_latent_factor(ax_latent, df_latent, df_latent_contrastive)
 
     # Figure-level legend: collect all unique handles, sort by ESTIMATOR_STYLES order
@@ -363,6 +382,7 @@ def main(argv=None):
             if l not in seen and l in label_order:
                 seen[l] = h
     sorted_pairs = sorted(seen.items(), key=lambda x: label_order[x[0]])
+    sorted_pairs.append((CEILING_STYLE["label"], Line2D([], [], **CEILING_STYLE)))
     subfig_plots.legend(
         [h for _, h in sorted_pairs],
         [l for l, _ in sorted_pairs],
