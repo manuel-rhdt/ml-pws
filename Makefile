@@ -1,4 +1,4 @@
-.PHONY: data-deps non-git-deps pull-data verify-data push-data data test test-slow esn-data esn-mi nonlinear-data nonlinear-mi nonlinear-mi-contrastive latent-factor-data latent-factor-mi latent-factor-mi-rank0 latent-factor-mi-rank1 latent-factor-mi-contrastive multi-factor-pilot figures figure2 channel-capacity pbs-channel-capacity channel-capacity-sweep pbs-channel-capacity-sweep pbs-channel-capacity-grid pbs-neurons-train neurons-ingest neurons-pws pbs-neurons-pws neurons-pws-generative pbs-neurons-pws-generative neurons-data-study-config neurons-data-study pbs-neurons-data-study neurons-data-study-figure neurons-table neurons-poisson-figure neurons-pws-convergence neurons-pws-convergence-figure pbs-neurons-pws-convergence pbs-neurons-pws-convergence-singles neurons-pws-convergence-singles-figure neurons-channel-capacity-grid-figure neurons-pws-convergence-generative pbs-neurons-pws-convergence-generative neurons-mixture-sweep-config neurons-mixture-sweep pbs-neurons-mixture-sweep
+.PHONY: data-deps non-git-deps pull-data verify-data push-data neuron-rates data test test-slow esn-data esn-mi nonlinear-data nonlinear-mi nonlinear-mi-contrastive latent-factor-data latent-factor-mi latent-factor-mi-rank0 latent-factor-mi-rank1 latent-factor-mi-contrastive multi-factor-pilot figures figure2 channel-capacity pbs-channel-capacity channel-capacity-sweep pbs-channel-capacity-sweep pbs-channel-capacity-grid pbs-neurons-train neurons-ingest neurons-pws pbs-neurons-pws neurons-pws-generative pbs-neurons-pws-generative neurons-data-study-config neurons-data-study pbs-neurons-data-study neurons-data-study-figure neurons-table neurons-poisson-figure neurons-pws-convergence neurons-pws-convergence-figure pbs-neurons-pws-convergence pbs-neurons-pws-convergence-singles neurons-pws-convergence-singles-figure neurons-channel-capacity-grid-figure neurons-pws-convergence-generative pbs-neurons-pws-convergence-generative neurons-mixture-sweep-config neurons-mixture-sweep pbs-neurons-mixture-sweep
 
 # Regenerate the synthetic input datasets the Figure 1 sweeps are computed from.
 # This was previously declared .PHONY with no rule at all, so the `make data` step the
@@ -269,9 +269,13 @@ NON_GIT_H5_FILES = $(NONLINEAR_H5_FILES) \
 	$(foreach d,20 50,data/mixed_factor/mixed_d$(d)_N5000.h5) \
 	data/mixed_factor/separable_d20.h5
 
+# The per-epoch rate CSVs that models.duckdb is ingested from, packed into one archive
+# (802 files, 1.3 GB -> 52 MB). Sorted and with fixed metadata, so it is reproducible.
+NEURON_RATES = data/neuron_rates.tar.xz
+
 DATA_DEPS_CMD = python scripts/dev/data_deps.py \
 	--static $(DATA_DEPS_STATIC) \
-	--generated $(NON_GIT_H5_FILES) \
+	--generated $(NON_GIT_H5_FILES) $(NEURON_RATES) \
 	--checkpoints "$(JOINT_CKPT)" "$(SINGLE_CKPT)"
 
 data-deps:
@@ -295,8 +299,19 @@ pull-data:
 verify-data:
 	python -m ml_pws.data.remote verify $(PULL)
 
-push-data:
+# Builds the rate-CSV archive first when the CSVs are on this machine (the cluster).
+push-data: $(if $(wildcard experiments/neurons/*/version_*/rates),$(NEURON_RATES))
 	$(DATA_DEPS_CMD) --untracked-only --paths | python -m ml_pws.data.remote push -
+
+$(NEURON_RATES):
+	find experiments/neurons -path '*/rates/epoch=*.csv' -print0 | LC_ALL=C sort -z | \
+	  XZ_OPT='-6 -T0' tar --null -T - --mtime=@0 --owner=0 --group=0 --numeric-owner --mode='u=rw,go=r' -cJf $@
+
+# Fetch the published rate CSVs and unpack them into experiments/neurons/*/version_*/rates/,
+# after which `rm models.duckdb && make models.duckdb` rebuilds the results database.
+neuron-rates:
+	python -m ml_pws.data.remote pull $(NEURON_RATES)
+	tar -xJf $(NEURON_RATES)
 
 # All targets distributed across PBS array jobs — one entry per slot.
 # Array size: make -s print-PBS_N_JOBS  (prints the -J upper bound)
