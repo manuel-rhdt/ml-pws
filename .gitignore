@@ -14,8 +14,8 @@ pbs_logs/
 *.jobid
 
 # Lightning per-epoch rate dumps. These are the ingest inputs for models.duckdb
-# (1928 files, ~125 MB); the database ships the aggregate instead. Recovering them
-# means re-running training.
+# (802 files, 1.3 GB); the database ships the aggregate instead. They are published as
+# one archive in the data bucket (`make neuron-rates`).
 # Leading **/ matters: a pattern with a slash anywhere but the end is anchored to
 # this file's directory, so a bare `rates/epoch=*.csv` would only match at the root.
 **/rates/epoch=*.csv
