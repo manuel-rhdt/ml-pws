@@ -137,10 +137,9 @@ Deliberately excluded, with the consequence spelled out:
 
 | excluded | why | consequence |
 |---|---|---|
-| model checkpoints (`*.ckpt`, 2600+ files) | ~6 GB (3.5 GB of it in `experiments/archive/`) | the 85 behind the reported results are in the data bucket (`make pull-data`, below); `neurons-table` and any target that re-runs another model need a retrain |
+| model checkpoints (`*.ckpt`, 600+ files) | ~2.5 GB | the 85 behind the reported results are in the data bucket (`make pull-data`, below); `neurons-table` and any target that re-runs another model need a retrain |
 | per-epoch rate CSVs (`*/rates/epoch=*.csv`, 1928 files, 125 MB) | superseded by `models.duckdb` | `models.duckdb` cannot be rebuilt from a clone |
 | generated datasets (`data/**/*.h5`) | regenerable | run `make data`, or `make pull-data` for the published copies |
-| `experiments/archive/` | superseded runs, ~8 GB | none |
 
 `make data-deps` lists every data file the targets use, and `make non-git-deps` only those git
 does not track (generated datasets and checkpoints); both show whether each file is present on
