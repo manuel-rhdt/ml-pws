@@ -18,6 +18,7 @@ on:
       - ml_pws/**
       - scripts/generate_*.py
       - scripts/neurons/ingest_models.py
+      - scripts/neurons/data_study_figure.py
       - scripts/check_reproduction.py
       - tests/test_reproducibility.py
       - .github/workflows/reproducibility.yml

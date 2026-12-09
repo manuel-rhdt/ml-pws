@@ -73,7 +73,7 @@ pytest                             # ~1-2 min
 committed under `experiments/` (JSON or CSV), the experimental data file, and
 `models.duckdb`, a committed cache of the neuron training logs². Generated datasets and
 checkpoints are used to *compute* results, not to plot them. The inputs column lists everything
-each output reads; the two exceptions are marked.
+each output reads; the one exception, the neuron table, is marked.
 
 | output | target | script | inputs |
 |---|---|---|---|
@@ -87,7 +87,8 @@ each output reads; the two exceptions are marked.
 | `reports/figures/neurons/poisson_assumption.pdf` | `make neurons-poisson-figure` | `scripts/neurons/poisson_assumption_figure.py` | `data/barmovie0113extended.data` |
 | `reports/figures/neurons/rates_histogram.png`, `correlation_scatter/`, `neuron_<id>.png` | `make reports/figures/neurons/rates_histogram.png` | `scripts/neurons/neuron_figures.py` | `models.duckdb`², `data/barmovie0113extended.data` |
 | `reports/tables/neuron_table.tex` | `make neurons-table` | `scripts/neurons/neuron_table.py` | `models.duckdb`², `experiments/neurons/config.json`, **checkpoints**¹ |
-| `reports/figures/data_study.*` | `make neurons-data-study-figure` | `scripts/neurons/data_study_figure.py` | `experiments/neurons_data_study/config.json`, `experiments/neurons_data_study/*/version_0/metrics.csv`, **`rates/epoch=*.csv`**³ |
+| `reports/figures/data_study.*` | `make neurons-data-study-figure` | `scripts/neurons/data_study_figure.py` | `experiments/neurons_data_study/config.json`, `experiments/neurons_data_study/*/version_0/metrics.csv`, `experiments/neurons_data_study/*/version_0/rates/epoch=*.csv`³ |
+| `reports/figures/neurons/pws_convergence_generative_capacity_v22.pdf` | `make neurons-pws-convergence-capacity-figure` | `scripts/neurons/pws_convergence_figure.py` | `experiments/neurons/joint_neurons/version_22/pws_generative_convergence_grid_optimum.json` |
 
 ¹ The table evaluates each model, so it needs the checkpoints in the data bucket (`make pull-data`).
 
@@ -95,8 +96,10 @@ each output reads; the two exceptions are marked.
 `rm models.duckdb && make models.duckdb` rebuilds it from the published training logs, and CI
 checks that the rebuild equals the committed file.
 
-³ Not published, so the data-study figure cannot be rebuilt from a clone: without these CSVs
-`data_study_figure.py` prints a warning and skips every run.
+³ The figure reads only the experiment PSTH of each run, which is the same at every epoch, so
+one CSV per run is published (the latest epoch, 100 files): `make data-study-rates` fetches and
+unpacks them. Without them `data_study_figure.py` fails and names this target
+(`--allow-missing` plots the runs that are there).
 
 A missing input is a hard error that names the file. If `make figures` succeeds, the
 figure is complete; it will not quietly drop a curve.
@@ -164,8 +167,8 @@ the machine you run them on.
 
 #### Shared copy of the non-git files
 
-The 79 generated datasets, the 85 checkpoints behind the reported results and the archive of
-per-epoch rate CSVs (671 MB) are in a
+The 79 generated datasets, the 85 checkpoints behind the reported results and the archives of
+rate CSVs (the neuron training logs and the data study; 681 MB) are in a
 public Backblaze B2 bucket (`s3://rhdt-research-data/ml-pws/v1`), described by
 `data-manifest.json`: the remote URI, its endpoint and the sha256 and size of every file. `ml_pws/data/remote.py` does the transfer with
 [fsspec](https://filesystem-spec.readthedocs.io/) and s3fs, the stack pandas, dask and xarray
@@ -195,7 +198,8 @@ CI checks that the published data reproduces the recorded results
 (`.github/workflows/reproducibility.yml`; locally `pytest -m repro`). A generated dataset
 must regenerate from its seed, the published checkpoints must reproduce the recorded
 DoE estimates of the mixed-factor figure (`scripts/check_reproduction.py`) to 1e-3 nats, and
-the published rate CSVs must rebuild `models.duckdb` exactly.
+the published rate CSVs must rebuild `models.duckdb` exactly, and the data-study figure must
+build from its published rate CSVs.
 A manually triggered job downloads every file in the bucket and verifies its sha256. The
 particle-filter estimates are Monte Carlo averages and are not compared.
 

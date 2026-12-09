@@ -7,7 +7,8 @@ fetch on demand), so they are deselected by default; CI runs them with `-m repro
     bucket copy is the dataset the code produces;
   * the published checkpoints reproduce the recorded DoE estimates (deterministic: no
     training, no sampling), which are the DoE column of the mixed-factor figure;
-  * the published per-epoch rate CSVs rebuild the committed models.duckdb.
+  * the published per-epoch rate CSVs rebuild the committed models.duckdb;
+  * the data-study figure builds from a clone plus the published rate CSVs.
 
 Particle-filter estimates are Monte Carlo averages and are not compared here.
 """
@@ -110,3 +111,41 @@ def test_models_database_rebuilds_from_published_rates(tmp_path):
             f"EXCEPT SELECT {columns} FROM rebuilt.{table})"
         ).fetchone()[0]
         assert differing == 0, f"{table}: {differing} committed rows differ from the rebuilt database"
+
+
+def test_data_study_figure_builds_from_published_rates(tmp_path):
+    """The data-study figure rebuilds from a clone plus the published rate CSVs.
+
+    data_study_figure.py fails on any run without its inputs, so a successful exit means
+    all 100 runs were plotted. Without the archive it must fail and name `make data-study-rates`.
+    """
+    import shutil
+    import tarfile
+
+    tracked = subprocess.run(
+        ["git", "ls-files", "-z", "experiments/neurons_data_study"], cwd=ROOT, check=True,
+        capture_output=True, text=True,
+    ).stdout.split("\0")
+    for rel in filter(None, tracked):
+        dest = tmp_path / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(ROOT / rel, dest)
+    (tmp_path / "data").mkdir()
+    shutil.copy2(ROOT / "data/barmovie0113extended.data", tmp_path / "data")
+
+    def run():
+        return subprocess.run(
+            [sys.executable, str(ROOT / "scripts/neurons/data_study_figure.py"),
+             "--out", str(tmp_path / "data_study.pdf")],
+            cwd=tmp_path, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(ROOT)},
+        )
+
+    without = run()
+    assert without.returncode != 0 and "make data-study-rates" in without.stderr
+
+    archive = ensure_local("data/data_study_rates.tar.xz", ROOT)
+    with tarfile.open(archive) as tar:
+        tar.extractall(tmp_path, filter="data")
+    result = run()
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (tmp_path / "data_study.pdf").stat().st_size > 10_000
