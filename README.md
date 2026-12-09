@@ -178,7 +178,7 @@ CI checks that the published data reproduces the recorded results
 (`.github/workflows/reproducibility.yml`; locally `pytest -m repro`). A generated dataset
 must regenerate from its seed, and the published checkpoints must reproduce the recorded
 DoE estimates of the mixed-factor figure (`scripts/check_reproduction.py`) to 1e-3 nats.
-A weekly job also downloads every file in the bucket and verifies its sha256. The
+A manually triggered job downloads every file in the bucket and verifies its sha256. The
 particle-filter estimates are Monte Carlo averages and are not compared.
 
 `models.duckdb` (7.6 MB) is the archival form of the training logs. It stores per-neuron

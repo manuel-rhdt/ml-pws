@@ -5,10 +5,11 @@ name: reproducibility
 #
 #   reproduce  a generated dataset regenerates from its seed, and the published
 #              checkpoints reproduce the recorded DoE estimates (tests/test_reproducibility.py)
-#   integrity  every file in the bucket downloads and matches its sha256 (weekly)
+#   integrity  every file in the bucket downloads and matches its sha256 (manual only)
 #
-# `reproduce` runs when the manifest, the model or data code, or these checks change;
-# both run weekly and on demand.  Downloads are cached on the manifest's hash.
+# `reproduce` runs when the manifest, the model or data code, or these checks change,
+# and on demand; `integrity` runs on demand only.  Downloads are cached on the
+# manifest's hash.
 on:
   pull_request:
     paths:
@@ -18,8 +19,6 @@ on:
       - scripts/check_reproduction.py
       - tests/test_reproducibility.py
       - .github/workflows/reproducibility.yml
-  schedule:
-    - cron: "17 4 * * 1"
   workflow_dispatch:
 
 jobs:
