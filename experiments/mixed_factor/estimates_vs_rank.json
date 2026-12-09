@@ -1,0 +1,97 @@
+{
+ "description": "ML-PWS and DoE mutual-information estimates against the covariance rank of the network, mixed_factor benchmark (5-D stimulus, true covariance rank 5). Nats over 100 steps, mean over 1000 trials, one training seed.",
+ "M": 8192,
+ "n_trials": 1000,
+ "true_mi_note": "PWS with the exact likelihood at M=8192 minus its fitted 1/M bias (fit over M>=1024, 256 trials)",
+ "ml_pws_not_converged_in_M_ranks": [
+  0,
+  1,
+  2
+ ],
+ "results": [
+  {
+   "d": 20,
+   "rank": 0,
+   "true_mi": 31.779,
+   "ml_pws": -10.501,
+   "doe": 68.842
+  },
+  {
+   "d": 20,
+   "rank": 1,
+   "true_mi": 31.779,
+   "ml_pws": -14.159,
+   "doe": 80.076
+  },
+  {
+   "d": 20,
+   "rank": 2,
+   "true_mi": 31.779,
+   "ml_pws": 10.584,
+   "doe": 65.797
+  },
+  {
+   "d": 20,
+   "rank": 4,
+   "true_mi": 31.779,
+   "ml_pws": 28.853,
+   "doe": 45.978
+  },
+  {
+   "d": 20,
+   "rank": 5,
+   "true_mi": 31.779,
+   "ml_pws": 30.064,
+   "doe": 41.135
+  },
+  {
+   "d": 20,
+   "rank": 8,
+   "true_mi": 31.779,
+   "ml_pws": 30.12,
+   "doe": 41.058
+  },
+  {
+   "d": 50,
+   "rank": 0,
+   "true_mi": 32.04,
+   "ml_pws": -56.17,
+   "doe": 92.682
+  },
+  {
+   "d": 50,
+   "rank": 1,
+   "true_mi": 32.04,
+   "ml_pws": -45.781,
+   "doe": 103.824
+  },
+  {
+   "d": 50,
+   "rank": 2,
+   "true_mi": 32.04,
+   "ml_pws": 0.767,
+   "doe": 79.547
+  },
+  {
+   "d": 50,
+   "rank": 4,
+   "true_mi": 32.04,
+   "ml_pws": 27.786,
+   "doe": 45.749
+  },
+  {
+   "d": 50,
+   "rank": 5,
+   "true_mi": 32.04,
+   "ml_pws": 29.254,
+   "doe": 41.474
+  },
+  {
+   "d": 50,
+   "rank": 8,
+   "true_mi": 32.04,
+   "ml_pws": 28.926,
+   "doe": 41.759
+  }
+ ]
+}
