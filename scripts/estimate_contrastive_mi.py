@@ -50,7 +50,7 @@ import torch
 from torch.utils.data import DataLoader, TensorDataset
 
 import lightning as L
-from lightning.pytorch.callbacks import Callback
+from lightning.pytorch.callbacks import Callback, EarlyStopping, ModelCheckpoint
 from lightning.pytorch.loggers import CSVLogger
 from lightning.fabric.plugins.environments.lightning import LightningEnvironment
 
@@ -77,11 +77,21 @@ from ml_pws.mutual_information import (
 
 def _train_lightning(
     model, s_train, x_train, s_val, x_val, args, log_dir, name,
-) -> tuple[object, Path, list[float]]:
-    """Train a LightningModule and return (model, log_dir, val_mi_curve)."""
+) -> tuple[object, Path, list[float], float, int]:
+    """Train a LightningModule with early stopping and best-checkpoint selection.
+
+    Early stopping and checkpoint selection use the held-out validation MI
+    (``val_mi``, higher is better), mirroring estimate_mi.py (DoE / ML-PWS), which
+    stops on validation loss with the same patience and reloads the best checkpoint.
+    The returned model has the best checkpoint loaded.
+
+    Returns (model, log_dir, val_mi_curve, best_val_mi, best_epoch).
+    """
+    # --batch-size <= 0 means full-batch: one step per epoch over all training trials.
+    batch_size = len(s_train) if args.batch_size <= 0 else args.batch_size
     train_dl = DataLoader(
         TensorDataset(s_train, x_train),
-        batch_size=args.batch_size,
+        batch_size=batch_size,
         shuffle=True,
     )
     val_dl = DataLoader(
@@ -90,11 +100,21 @@ def _train_lightning(
         shuffle=False,
     )
     collector = _ValMICollector()
+    checkpoint = ModelCheckpoint(
+        monitor="val_mi", mode="max", save_top_k=1, filename="best-{epoch}",
+    )
+    callbacks = [collector, checkpoint]
+    if args.patience > 0:
+        # check_finite stops training if val_mi becomes NaN (e.g. diverged MINE);
+        # the best checkpoint from before the divergence is still reloaded below.
+        callbacks.append(EarlyStopping(
+            monitor="val_mi", mode="max", patience=args.patience, check_finite=True,
+        ))
     logger = CSVLogger(log_dir, name=name)
     trainer = L.Trainer(
         max_epochs=args.n_epochs,
         logger=logger,
-        callbacks=[collector],
+        callbacks=callbacks,
         enable_progress_bar=False,
         enable_model_summary=False,
         log_every_n_steps=1,
@@ -103,7 +123,14 @@ def _train_lightning(
         gradient_clip_algorithm="norm" if args.grad_clip > 0 else None,
     )
     trainer.fit(model, train_dl, val_dl)
-    return model, Path(logger.log_dir), collector.values
+
+    best_val_mi, best_epoch = float("nan"), -1
+    if checkpoint.best_model_path:
+        ckpt = torch.load(checkpoint.best_model_path, map_location="cpu")
+        model.load_state_dict(ckpt["state_dict"])
+        best_val_mi = float(checkpoint.best_model_score)
+        best_epoch = int(ckpt["epoch"])
+    return model, Path(logger.log_dir), collector.values, best_val_mi, best_epoch
 
 
 def _run_contrastive(
@@ -115,6 +142,8 @@ def _run_contrastive(
     x_val: torch.Tensor,
     args,
     log_dir: Path,
+    s_test: torch.Tensor | None = None,
+    x_test: torch.Tensor | None = None,
 ) -> tuple[dict, list[str]]:
     """Train a contrastive estimator ``args.n_seeds`` times.
 
@@ -122,19 +151,34 @@ def _run_contrastive(
     val_mi curves (one value per epoch) and the list of log dirs.
     """
     curves: list[list[float]] = []
+    best_mi: list[float] = []
+    best_epochs: list[int] = []
+    test_mi: list[float] = []
     log_dirs: list[str] = []
 
     for seed in range(args.n_seeds):
         L.seed_everything(seed)
         estimator = make_estimator()
-        _, ld, val_mi_curve = _train_lightning(
+        model, ld, val_mi_curve, best, best_epoch = _train_lightning(
             estimator, s_train, x_train, s_val, x_val,
             args, log_dir, name,
         )
         curves.append(val_mi_curve)
+        best_mi.append(best)
+        best_epochs.append(best_epoch)
         log_dirs.append(str(ld))
+        if s_test is not None:
+            # Best (val-selected) checkpoint evaluated on data never used for
+            # training, early stopping or checkpoint selection.
+            test_mi.append(model.mutual_information(s_test, x_test))
 
-    return {"curves": curves}, log_dirs
+    # "best_val_mi" is the val MI of the checkpoint selected on validation (the
+    # number to report); "curves" keeps the full per-epoch trajectory, which ends
+    # at the early-stopping epoch rather than at the best epoch.
+    out = {"curves": curves, "best_val_mi": best_mi, "best_epoch": best_epochs}
+    if test_mi:
+        out["test_mi"] = test_mi
+    return out, log_dirs
 
 
 def main():
@@ -159,7 +203,11 @@ def main():
     parser.add_argument("--n-epochs", type=int, default=100,
                         help="Max training epochs per seed.")
     parser.add_argument("--batch-size", type=int, default=256,
-                        help="Mini-batch size.")
+                        help="Mini-batch size; <= 0 uses the full training set "
+                             "(one gradient step per epoch).")
+    parser.add_argument("--patience", type=int, default=50,
+                        help="Early stopping patience in epochs without val_mi "
+                             "improvement (0 = disabled); matches estimate_mi.py.")
     parser.add_argument("--learning-rate", type=float, default=1e-3,
                         help="Adam learning rate.")
     parser.add_argument("--grad-clip", type=float, default=1.0,
@@ -183,11 +231,20 @@ def main():
         x_train = torch.from_numpy(f["train/x"][:])
         s_val   = torch.from_numpy(f["val/s"][:])
         x_val   = torch.from_numpy(f["val/x"][:])
+        has_test = "test" in f
+        s_test = torch.from_numpy(f["test/s"][:]) if has_test else None
+        x_test = torch.from_numpy(f["test/x"][:]) if has_test else None
 
     print(
         f"Loaded {s_train.shape[0]} training and {s_val.shape[0]} validation "
         f"trials, s shape {tuple(s_train.shape[1:])}, from {args.input}"
     )
+
+    if s_test is None:
+        print("WARNING: no test/ split in the dataset; only validation MI (selected "
+              "on) is reported, which is optimistically biased.")
+    else:
+        print(f"Held-out test split: {s_test.shape[0]} trials.")
 
     s_flat_dim = s_train[0].numel()
     x_flat_dim = x_train[0].numel()
@@ -213,12 +270,15 @@ def main():
                 learning_rate=args.learning_rate,
                 ema_decay=0.1,
             ),
-            s_train, x_train, s_val, x_val, args, log_dir,
+            s_train, x_train, s_val, x_val, args, log_dir, s_test, x_test,
         )
         mi["MINE"] = result
         lightning_log_dirs["MINE"] = ld_list
-        final = [c[-1] for c in result["curves"] if c]
-        print(f"  MINE:    final val_mi {np.mean(final):.4f} ± {np.std(final):.4f} nats")
+        best = result["best_val_mi"]
+        print(f"  MINE:    best-checkpoint val_mi {np.mean(best):.4f} ± {np.std(best):.4f} nats "
+              f"(best epochs {result['best_epoch']})")
+        if "test_mi" in result:
+            print(f"  MINE:    test_mi {np.mean(result['test_mi']):.4f} ± {np.std(result['test_mi']):.4f} nats (held-out; report this)")
 
     # ------------------------------------------------------------------ #
     # SMILE                                                                #
@@ -232,12 +292,15 @@ def main():
                 learning_rate=args.learning_rate,
                 clip=args.smile_clip,
             ),
-            s_train, x_train, s_val, x_val, args, log_dir,
+            s_train, x_train, s_val, x_val, args, log_dir, s_test, x_test,
         )
         mi["SMILE"] = result
         lightning_log_dirs["SMILE"] = ld_list
-        final = [c[-1] for c in result["curves"] if c]
-        print(f"  SMILE:   final val_mi {np.mean(final):.4f} ± {np.std(final):.4f} nats")
+        best = result["best_val_mi"]
+        print(f"  SMILE:   best-checkpoint val_mi {np.mean(best):.4f} ± {np.std(best):.4f} nats "
+              f"(best epochs {result['best_epoch']})")
+        if "test_mi" in result:
+            print(f"  SMILE:    test_mi {np.mean(result['test_mi']):.4f} ± {np.std(result['test_mi']):.4f} nats (held-out; report this)")
 
     # ------------------------------------------------------------------ #
     # InfoNCE                                                              #
@@ -250,12 +313,15 @@ def main():
                 score_fn=make_score_fn(),
                 learning_rate=args.learning_rate,
             ),
-            s_train, x_train, s_val, x_val, args, log_dir,
+            s_train, x_train, s_val, x_val, args, log_dir, s_test, x_test,
         )
         mi["InfoNCE"] = result
         lightning_log_dirs["InfoNCE"] = ld_list
-        final = [c[-1] for c in result["curves"] if c]
-        print(f"  InfoNCE: final val_mi {np.mean(final):.4f} ± {np.std(final):.4f} nats")
+        best = result["best_val_mi"]
+        print(f"  InfoNCE: best-checkpoint val_mi {np.mean(best):.4f} ± {np.std(best):.4f} nats "
+              f"(best epochs {result['best_epoch']})")
+        if "test_mi" in result:
+            print(f"  InfoNCE:    test_mi {np.mean(result['test_mi']):.4f} ± {np.std(result['test_mi']):.4f} nats (held-out; report this)")
 
     # ------------------------------------------------------------------ #
     # Save                                                                 #

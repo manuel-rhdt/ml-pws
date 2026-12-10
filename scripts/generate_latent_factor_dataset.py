@@ -71,6 +71,14 @@ def main():
         "--n-val", type=int, default=1000, help="Number of validation trials."
     )
     parser.add_argument(
+        "--n-test",
+        type=int,
+        default=1000,
+        help="Number of held-out test trials (0 = no test split). The test split is "
+        "never used for early stopping or checkpoint selection; it is only for the "
+        "final reported MI. Drawn with seed+3, so train/val are unchanged by this flag.",
+    )
+    parser.add_argument(
         "--seq-len", type=int, default=100, help="Sequence length in timesteps."
     )
     # Stimulus parameters
@@ -128,7 +136,8 @@ def main():
         "--seed",
         type=int,
         default=0,
-        help="Base random seed. Training uses this seed, validation uses seed+1.",
+        help="Base random seed. Training uses this seed, validation uses seed+1, "
+        "test uses seed+3.",
     )
     args = parser.parse_args()
 
@@ -163,17 +172,28 @@ def main():
     x_train = x_train.transpose(1, 2)  # (N, T, d) → (N, d, T)
     x_val   = x_val.transpose(1, 2)
 
+    # Held-out test split, drawn after train/val so their samples are unchanged.
+    if args.n_test > 0:
+        torch.manual_seed(args.seed + 3)
+        s_test, _ = stimulus.propagate(stimulus.initial_state(args.n_test), args.seq_len)
+        x_test, _ = obs_model.simulate(s_test[:, 0, :])
+        x_test = x_test.transpose(1, 2)
+
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with h5py.File(args.output, "w") as f:
         f.create_dataset("train/s", data=s_train.numpy())
         f.create_dataset("train/x", data=x_train.numpy())
         f.create_dataset("val/s",   data=s_val.numpy())
         f.create_dataset("val/x",   data=x_val.numpy())
+        if args.n_test > 0:
+            f.create_dataset("test/s", data=s_test.numpy())
+            f.create_dataset("test/x", data=x_test.numpy())
 
         save_stimulus(f, stimulus)
         save_likelihood(f, obs_model)
         f.attrs["n_train"]   = args.n_train
         f.attrs["n_val"]     = args.n_val
+        f.attrs["n_test"]    = args.n_test
         f.attrs["seq_len"]   = args.seq_len
         f.attrs["seed"]      = args.seed
         f.attrs["tau_s"]     = args.tau_s

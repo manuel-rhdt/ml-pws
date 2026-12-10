@@ -6,6 +6,20 @@
     d  MI vs. amount of training data  on the latent-factor model
 
 Inputs are the committed result JSONs under experiments/; nothing is recomputed.
+
+Held-out test values are plotted whenever the result JSON has them ("mi_test" for
+DoE / PWS / ML-PWS, "test_mi" for MINE / SMILE / InfoNCE).  These are evaluated on a
+test split that played no role in training, early stopping or checkpoint selection.
+Older results without a test split fall back to the validation values (for the
+contrastive estimators: the maximum of the validation curve), which are selected on
+and therefore optimistically biased.  The Gaussian estimator has no test evaluation
+and always uses its own (validation-fitted) estimate.
+
+Seeds: if <experiments-dir>/seeds/ holds repeated trainings, every trained
+estimator (ML-PWS, DoE, MINE, SMILE, InfoNCE) is plotted as the median of its test
+MI over N_SEEDS training seeds on the same dataset.  Ground truth (PWS) and
+Gaussian involve no network training.
+
 A missing input is a hard error -- silently dropping it would produce a figure with
 curves quietly absent, which is indistinguishable from a real result.
 
@@ -58,12 +72,44 @@ ESTIMATOR_STYLES = {
 }
 
 
+N_SEEDS = 10
+
+
+def _seed_test_mi(f):
+    """Per-estimator median test MI over the seed runs matching result ``f``.
+
+    Looks in <experiments>/seeds/<group>/seed*/<name>.json.  Returns {} if that
+    group has no seed runs; an incomplete or non-finite set is a hard error.
+    """
+    group = f.parent.parent / "seeds" / f.parent.name
+    if not group.is_dir():
+        return {}
+    runs = []
+    for k in range(N_SEEDS):
+        with open(group / f"seed{k}" / f.name) as fo:
+            runs.append(json.load(fo)["mi_test"])
+    out = {}
+    for estimator in runs[0]:
+        v = np.array([r[estimator] for r in runs])
+        if not np.isfinite(v).all():
+            raise SystemExit(f"non-finite {estimator} seed result for {f}")
+        out[estimator] = np.median(v, axis=0)
+    return out
+
+
 def load_mi_result(f):
     with open(f) as fo:
         jo = json.load(fo)
         data = {}
-        for estimator, result in jo["mi"].items():
-            new_item = {"T": 1 + np.arange(len(result)), "MI (nats)": result}
+        # Held-out test MI replaces the validation MI wherever it exists.
+        mi = {**jo["mi"], **jo.get("mi_test", {})}
+        seeds = _seed_test_mi(f)
+        for estimator, result in mi.items():
+            result = seeds.get(estimator, result)
+            new_item = {
+                "T": 1 + np.arange(len(result)),
+                "MI (nats)": np.asarray(result, dtype=float),
+            }
             data[estimator] = new_item
         for estimator, result in jo["conditional_entropy"].items():
             data[estimator]["conditional_entropy"] = result
@@ -78,15 +124,22 @@ def load_mi_result(f):
 
 
 def load_mi_result_contrastive(f):
-    with open(f) as fo:
+    seed_file = f.parent.parent / "seeds" / f.parent.name / f.name
+    use_seeds = seed_file.parent.is_dir()
+    with open(seed_file if use_seeds else f) as fo:
         jo = json.load(fo)
-        row = {}
+        rows = []
         for estimator, result in jo["mi"].items():
-            c = np.array(result["curves"])
-            row[estimator] = [np.nanmax(c)]
-        return pl.DataFrame(row).unpivot(
-            variable_name="Estimator", value_name="MI (nats)"
-        )
+            if "test_mi" in result:
+                # val-selected checkpoint evaluated on the held-out test split
+                v = np.array(result["test_mi"])
+                if use_seeds and (len(v) != N_SEEDS or not np.isfinite(v).all()):
+                    raise SystemExit(f"bad {estimator} seed results in {seed_file}: {v}")
+                value = float(np.median(v))
+            else:
+                value = float(np.nanmax(np.array(result["curves"])))
+            rows.append({"Estimator": estimator, "MI (nats)": value})
+        return pl.DataFrame(rows)
 
 
 LATENT_FACTOR_N = [20, 50, 100, 200, 500, 1000, 2000, 5000]
@@ -139,20 +192,12 @@ def _load_nonlinear_sweep(experiments_dir: Path, missing: list[Path], param: str
     return df, df_contrastive
 
 
-# Upper bound of the InfoNCE estimate, ln N for N candidate pairs per comparison (the
-# batch size), drawn in panels (b, c).
+# Upper bound of the InfoNCE estimate, ln N for N candidate pairs per comparison,
+# drawn in panels (b, c).  The plotted values are evaluated on the whole held-out test
+# split at once, so N is its size (--n-test of the dataset generators), not the
+# training batch size.
+CONTRASTIVE_EVAL_N = 1000
 CEILING_STYLE = dict(color="0.25", linestyle=":", linewidth=1.2, label="ln $N$ ceiling")
-
-
-def contrastive_batch_size(experiments_dir: Path) -> int:
-    """Batch size N of the nonlinear-model contrastive runs (must be the same for all)."""
-    sizes = {
-        json.loads(path.read_text())["params"]["batch_size"]
-        for path in (experiments_dir / "nonlinear_model_contrastive").glob("nonlinear_*.json")
-    }
-    if len(sizes) != 1:
-        raise SystemExit(f"error: contrastive runs use different batch sizes {sizes}")
-    return sizes.pop()
 
 
 def load_alpha_data(experiments_dir: Path, missing: list[Path]):
@@ -161,6 +206,11 @@ def load_alpha_data(experiments_dir: Path, missing: list[Path]):
 
 def load_beta_data(experiments_dir: Path, missing: list[Path]):
     return _load_nonlinear_sweep(experiments_dir, missing, "beta", NONLINEAR_BETA)
+
+
+def _plot(ax, x, group, style):
+    """Line plot of MI in bits."""
+    ax.plot(x, group["MI (nats)"] / np.log(2), **style)
 
 
 def plot_equations(ax):
@@ -244,10 +294,10 @@ def plot_alpha(ax, df, df_contrastive):
     for (est,), group in df.filter(pl.col("T") == 30).group_by(
         "Estimator", maintain_order=True
     ):
-        ax.plot(group["alpha"], group["MI (nats)"] / np.log(2), **ESTIMATOR_STYLES[est])
+        _plot(ax, group["alpha"], group, ESTIMATOR_STYLES[est])
 
     for (est,), group in df_contrastive.group_by("Estimator", maintain_order=True):
-        ax.plot(group["alpha"], group["MI (nats)"] / np.log(2), **ESTIMATOR_STYLES[est])
+        _plot(ax, group["alpha"], group, ESTIMATOR_STYLES[est])
 
     ax.set_ylim(0, None)
     ax.set_xlabel("$\\alpha$ (signal-to-noise ratio)")
@@ -263,11 +313,11 @@ def plot_beta(ax, df, df_contrastive):
         ["Estimator", "T"], maintain_order=True
     ):
         g = group.sort("beta")
-        ax.plot(g["beta"], g["MI (nats)"] / np.log(2), **ESTIMATOR_STYLES[est])
+        _plot(ax, g["beta"], g, ESTIMATOR_STYLES[est])
 
     for (est,), group in df_contrastive.group_by(["Estimator"], maintain_order=True):
         g = group.sort("beta")
-        ax.plot(g["beta"], g["MI (nats)"] / np.log(2), **ESTIMATOR_STYLES[est])
+        _plot(ax, g["beta"], g, ESTIMATOR_STYLES[est])
 
     ax.set_ylim(0, None)
 
@@ -291,11 +341,11 @@ def plot_latent_factor(ax, df, df_contrastive):
             if rank == 0:
                 style["linestyle"] = "--"
                 style["label"] = str(style["label"]) + " - mean field"
-        ax.plot(g["n_train"], g["MI (nats)"] / np.log(2), **style)
+        _plot(ax, g["n_train"], g, style)
 
     for (est,), group in df_contrastive.group_by(["Estimator"], maintain_order=True):
         g = group.sort("n_train")
-        ax.plot(g["n_train"], g["MI (nats)"] / np.log(2), **ESTIMATOR_STYLES[est])
+        _plot(ax, g["n_train"], g, ESTIMATOR_STYLES[est])
 
     ax.set_ylim(0, None)
     ax.set_xscale("log")
@@ -367,7 +417,7 @@ def main(argv=None):
     ax_eq.axis("off")
     plot_alpha(ax_alpha, df_alpha, df_alpha_contrastive)
     plot_beta(ax_beta, df_beta, df_beta_contrastive)
-    ceiling_bits = np.log(contrastive_batch_size(args.experiments_dir)) / np.log(2)
+    ceiling_bits = np.log(CONTRASTIVE_EVAL_N) / np.log(2)
     for ax in (ax_alpha, ax_beta):
         ax.axhline(ceiling_bits, zorder=1, **CEILING_STYLE)
     plot_latent_factor(ax_latent, df_latent, df_latent_contrastive)

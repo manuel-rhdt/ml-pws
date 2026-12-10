@@ -65,7 +65,7 @@ experiments/nonlinear_model/%.json: data/nonlinear_model/%.h5
 		--hidden-size 32 \
 		--n-epochs 400
 
-CONTRASTIVE_FLAGS ?= --score-fn bilinear --n-epochs 500 --n-seeds 1 --smile-clip 5
+CONTRASTIVE_FLAGS ?= --score-fn bilinear --batch-size 0 --n-epochs 5000 --patience 800 --n-seeds 1 --smile-clip 5
 
 experiments/nonlinear_model_contrastive/%.json: data/nonlinear_model/%.h5
 	mkdir -p $(@D)
@@ -151,7 +151,7 @@ LATENT_FACTOR_JSON_FILES_RANK0 := $(patsubst data/latent_factor/%.h5,experiments
 latent-factor-mi-rank0: $(LATENT_FACTOR_JSON_FILES_RANK0)
 
 # --- Contrastive (MINE / SMILE / InfoNCE) ---
-LATENT_FACTOR_CONTRASTIVE_FLAGS ?= --score-fn bilinear --n-epochs 500 --n-seeds 3 --smile-clip 5
+LATENT_FACTOR_CONTRASTIVE_FLAGS ?= --score-fn bilinear --batch-size 0 --n-epochs 5000 --patience 800 --n-seeds 3 --smile-clip 5
 
 experiments/latent_factor_contrastive/%.json: data/latent_factor/%.h5
 	mkdir -p $(@D)
