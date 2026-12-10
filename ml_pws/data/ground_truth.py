@@ -114,7 +114,10 @@ def _read_sos_ar(grp: h5py.Group):
     state_dict = _load_state_dict(_subgroup(grp, "weights"))
     n_sections = sum(1 for k in state_dict if k.startswith("cells.") and k.endswith(".coeffs"))
     noise_std = float(state_dict["noise_std"])
-    model = ARMAStimulus(n_sections, noise_std=noise_std)
+    # Datasets written by current generators store the stationary initial-state
+    # covariance as a buffer; older files do not have it (initial state = zeros).
+    init_cov = state_dict.get("init_cov")
+    model = ARMAStimulus(n_sections, noise_std=noise_std, init_cov=init_cov)
     model.load_state_dict(state_dict)
     return model
 

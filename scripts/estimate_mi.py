@@ -223,11 +223,16 @@ def main():
                         help="Rank of the low-rank covariance factor in the ML-PWS/DoE estimator. "
                              "0 = diagonal Gaussian; r>0 adds a rank-r correction W@W^T.")
     # PWS / ML-PWS hyperparameters
+    parser.add_argument("--seed", type=int, default=None,
+                        help="Seed for network initialisation, batch order and SMC "
+                             "sampling (default: unseeded).")
     parser.add_argument("--pws-particles", type=int, default=256,
                         help="Number of SMC particles for PWS and ML-PWS.")
     parser.add_argument("--pws-batch-size", type=int, default=64,
                         help="Number of trajectories processed in parallel during SMC.")
     args = parser.parse_args()
+    if args.seed is not None:
+        L.seed_everything(args.seed)
 
     # ------------------------------------------------------------------ #
     # Load data                                                            #
@@ -239,6 +244,9 @@ def main():
         x_train = torch.from_numpy(f["train/x"][:])
         s_val   = torch.from_numpy(f["val/s"][:])
         x_val   = torch.from_numpy(f["val/x"][:])
+        has_test = "test" in f
+        s_test = torch.from_numpy(f["test/s"][:]) if has_test else None
+        x_test = torch.from_numpy(f["test/x"][:]) if has_test else None
         ground_truth = load_ground_truth(f) if need_pws else None
         dataset_attrs = {
             k: v.tolist() if isinstance(v, np.ndarray) else v.item() if hasattr(v, "item") else v
@@ -397,6 +405,46 @@ def main():
         print(f"  ML-PWS:  {mi['ML-PWS'][-1]:.4f} nats (T={len(mi['ML-PWS'])})")
 
     # ------------------------------------------------------------------ #
+    # Held-out test split: val was used for early stopping / checkpoint    #
+    # selection, so val MI is optimistically biased. Re-evaluate the       #
+    # selected models on data that played no role in training or selection.#
+    # ------------------------------------------------------------------ #
+    mi_test: dict[str, list[float]] = {}
+    if s_test is None:
+        print("WARNING: no test/ split in the dataset; reported MI is on the "
+              "validation split used for checkpoint selection (optimistically biased).")
+    else:
+        print(f"Evaluating on held-out test split ({s_test.shape[0]} trials)...")
+        s_pws_t = s_test if s_test.dim() == 3 else s_test.unsqueeze(1)
+        x_pws_t = x_test if x_test.dim() == 3 else x_test.unsqueeze(1)
+
+        def _pws_test_mi(likelihood):
+            with torch.no_grad():
+                res = pws_estimate(
+                    likelihood, ground_truth.stimulus_model, s_pws_t, x_pws_t,
+                    M=args.pws_particles, batch_size=args.pws_batch_size,
+                    resample_interval=1,
+                )
+            return res.mutual_information.mean(0).tolist()
+
+        if "DoE" in args.estimators:
+            s_doe_t = s_test.transpose(1, 2) if s_test.dim() == 3 else s_test.unsqueeze(-1)
+            x_doe_t = x_test.transpose(1, 2) if x_test.dim() == 3 else x_test.unsqueeze(-1)
+            with torch.no_grad():
+                doe_estimator.eval()
+                lc = doe_estimator.conditional_model.log_probability(s_doe_t, x_doe_t)
+                lm = doe_estimator.marginal_model.log_probability(x_doe_t)
+            mi_test["DoE"] = (lc - lm).cumsum(-1).mean(0).tolist()
+        if "PWS" in args.estimators:
+            mi_test["PWS"] = _pws_test_mi(ground_truth.likelihood)
+        if "ML-PWS" in args.estimators:
+            mi_test["ML-PWS"] = _pws_test_mi(
+                GaussianRNNLikelihood(doe_estimator.conditional_model)
+            )
+        for name, values in mi_test.items():
+            print(f"  {name:7s} test MI: {values[-1]:.4f} nats (val: {mi[name][-1]:.4f})")
+
+    # ------------------------------------------------------------------ #
     # Save                                                                 #
     # ------------------------------------------------------------------ #
     results = {
@@ -408,6 +456,8 @@ def main():
         "marginal_entropy": h_marg,
         "lightning_logs": lightning_log_dirs,
     }
+    if mi_test:
+        results["mi_test"] = mi_test
     if checkpoint_paths:
         results["checkpoints"] = checkpoint_paths
 
