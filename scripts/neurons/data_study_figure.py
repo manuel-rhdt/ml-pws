@@ -186,6 +186,10 @@ def main():
                         default=Path("experiments/neurons_data_study/config.json"))
     parser.add_argument("--out", type=Path,
                         default=Path("reports/figures/data_study.pdf"))
+    parser.add_argument(
+        "--allow-missing", action="store_true",
+        help="Skip runs without a metrics.csv or rates CSV (with a warning) instead of failing",
+    )
     args = parser.parse_args()
 
     with open(args.config) as f:
@@ -211,6 +215,7 @@ def main():
     finals = defaultdict(list)    # (key, fraction) -> [(corr, bits), ...]
     curves_by = defaultdict(list)  # (key, fraction) -> [(epochs, corr, bits), ...]
     n_samples = {}                # (key, fraction) -> int
+    missing = []                  # runs left out of the figure
     max_frac = {}                 # key -> largest fraction seen
     for spec in config["models"]:
         metrics_csv = (
@@ -220,13 +225,11 @@ def main():
         frac = spec["train_fraction"]
         max_frac[key] = max(max_frac.get(key, 0.0), frac)
         if not metrics_csv.exists():
-            print(f"WARNING: missing {metrics_csv}, skipping {spec['name']} "
-                  f"v{spec['version']}")
+            missing.append(f"{metrics_csv} (no metrics.csv)")
             continue
         curve = run_curves(metrics_csv)
         if curve is None:
-            print(f"WARNING: no rates CSV for {spec['name']} v{spec['version']}, "
-                  f"skipping")
+            missing.append(f"{metrics_csv.parent}/rates (no rates CSV)")
             continue
         epochs, corrs, bits = curve
         run_intervals = subsample_intervals(
@@ -235,6 +238,14 @@ def main():
         finals[(key, frac)].append((float(corrs[-1]), float(bits[-1])))
         curves_by[(key, frac)].append(curve)
         n_samples[(key, frac)] = len(run_intervals)
+
+    if missing:
+        listing = "\n  ".join(missing)
+        message = (f"{len(missing)} of {len(config['models'])} runs have missing inputs:\n  "
+                   f"{listing}\nFetch the published rate CSVs with `make data-study-rates`.")
+        if not args.allow_missing:
+            raise SystemExit(f"error: {message}\nPass --allow-missing to plot without them.")
+        print(f"WARNING: {message}\nPlotting without them.")
 
     # Noise ceiling: split-half data-data correlation r_dd. The single-neuron
     # metric is normalized by that neuron's r_dd; the joint metric (mean r_dm over

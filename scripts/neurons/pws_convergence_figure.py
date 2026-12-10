@@ -60,6 +60,7 @@ def truncate_cmap(cmap, minval=0.2, maxval=1.0, n=256):
 def make_figure(
     m_values, N, t_full, mi_mean_full, mi_std_full, block_size: int,
     t_max: float = 1.5, fit_step: float = 0.25,
+    t_min: float = 0.0, label: str = "data-driven estimate",
 ):
     """Build the two-panel 1/M-convergence figure (port of notebook cell 64)."""
     # Thin the time axis for legibility.
@@ -69,9 +70,9 @@ def make_figure(
     mi_std = mi_std_full[:, sl] * NATS_TO_BITS
     mi_error = mi_std / np.sqrt(N)
 
-    # Restrict to the reliable initial window [0, t_max]: the 1/M extrapolation
-    # only stays linear while the SMC bias is small, which fails first at long T.
-    keep = t <= t_max + 1e-9
+    # Restrict to the reliable window [t_min, t_max]: the 1/M extrapolation only stays
+    # linear while the SMC bias is small, which fails first at long T.
+    keep = (t >= t_min - 1e-9) & (t <= t_max + 1e-9)
     t = t[keep]
     mi_mean = mi_mean[:, keep]
     mi_std = mi_std[:, keep]
@@ -132,7 +133,7 @@ def make_figure(
     intercept_sem = np.median(mi_error[:, i_vals], axis=0)  # (len(i_vals),)
     ax1.errorbar(
         regression[:, 0], regression[:, 1], yerr=intercept_sem,
-        color="red", label="data-driven estimate",
+        color="red", label=label,
     )
     ax1.legend()
 
@@ -166,6 +167,14 @@ def main():
         help="Largest trajectory duration T (s) to plot (default: 1.5)",
     )
     parser.add_argument(
+        "--min-duration", type=float, default=0.0,
+        help="Smallest trajectory duration T (s) to plot (default: 0)",
+    )
+    parser.add_argument(
+        "--label", default="data-driven estimate",
+        help="Legend label of the extrapolated curve (default: data-driven estimate)",
+    )
+    parser.add_argument(
         "--fit-step", type=float, default=0.25,
         help="Spacing (s) between durations that get a scatter+fit (default: 0.25)",
     )
@@ -177,6 +186,7 @@ def main():
     fig = make_figure(
         m_values, N, t, mi_mean, mi_std, args.block_size,
         t_max=args.max_duration, fit_step=args.fit_step,
+        t_min=args.min_duration, label=args.label,
     )
 
     args.out.parent.mkdir(parents=True, exist_ok=True)

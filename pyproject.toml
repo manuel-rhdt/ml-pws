@@ -50,5 +50,8 @@ include = ["ml_pws*"]
 testpaths = ["tests"]
 # Keep the slow, data-dependent smoke test out of the default run; it needs the
 # neuron dataset and trains a model. Select it with `-m slow`.
-markers = ["slow: needs the neuron dataset and trains a model"]
-addopts = "-m 'not slow'"
+markers = [
+    "slow: needs the neuron dataset and trains a model",
+    "repro: re-derives published results from the data bucket (downloads data; CI runs it with -m repro)",
+]
+addopts = "-m 'not slow and not repro'"

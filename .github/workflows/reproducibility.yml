@@ -1,0 +1,73 @@
+name: reproducibility
+
+# Checks that the published data (public B2 bucket, described by data-manifest.json)
+# reproduces the results recorded in the repository:
+#
+#   reproduce  a generated dataset regenerates from its seed, the published checkpoints
+#              reproduce the recorded DoE estimates, and the published rate CSVs rebuild
+#              models.duckdb (tests/test_reproducibility.py)
+#   integrity  every file in the bucket downloads and matches its sha256 (manual only)
+#
+# `reproduce` runs when the manifest, the model or data code, or these checks change,
+# and on demand; `integrity` runs on demand only.  Downloads are cached on the
+# manifest's hash.
+on:
+  pull_request:
+    paths:
+      - data-manifest.json
+      - ml_pws/**
+      - scripts/generate_*.py
+      - scripts/neurons/ingest_models.py
+      - scripts/neurons/data_study_figure.py
+      - scripts/check_reproduction.py
+      - tests/test_reproducibility.py
+      - .github/workflows/reproducibility.yml
+  workflow_dispatch:
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -e ".[dev,remote]"
+      - uses: actions/cache@v4
+        with:
+          path: |
+            data/**/*.h5
+            data/*.tar.xz
+            experiments/**/*.ckpt
+          key: repro-data-${{ hashFiles('data-manifest.json') }}
+      # The tests fetch what they need from the bucket and verify each file's sha256.
+      - run: pytest tests/test_reproducibility.py -m repro -v
+
+  integrity:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Only the transfer code is needed, so skip the package install (and torch).
+      - run: pip install fsspec s3fs
+      - uses: actions/cache@v4
+        with:
+          path: |
+            data/**/*.h5
+            data/*.tar.xz
+            experiments/**/*.ckpt
+          key: all-data-${{ hashFiles('data-manifest.json') }}
+      - run: make pull-data
+        env:
+          PYTHONPATH: .
+      - run: make verify-data
+        env:
+          PYTHONPATH: .

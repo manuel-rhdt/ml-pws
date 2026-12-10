@@ -1,6 +1,6 @@
 """Figure 1 of the manuscript: method diagram plus three benchmark panels.
 
-    a  ML-PWS schematic (exported from scripts/ml-pws-diagram.drawio)
+    a  ML-PWS schematic (exported from scripts/ml-pws-diagram.svg)
     b  MI vs. alpha  (signal-to-noise) on the nonlinear model
     c  MI vs. beta   (nonlinearity)    on the nonlinear model
     d  MI vs. amount of training data  on the latent-factor model
@@ -45,7 +45,7 @@ ESTIMATOR_STYLES = {
         color="black",
         linestyle="-",
         marker="None",
-        linewidth=2.0,
+        linewidth=1.5,
         label="ground truth",
         zorder=10,
     ),
@@ -192,6 +192,14 @@ def _load_nonlinear_sweep(experiments_dir: Path, missing: list[Path], param: str
     return df, df_contrastive
 
 
+# Upper bound of the InfoNCE estimate, ln N for N candidate pairs per comparison,
+# drawn in panels (b, c).  The plotted values are evaluated on the whole held-out test
+# split at once, so N is its size (--n-test of the dataset generators), not the
+# training batch size.
+CONTRASTIVE_EVAL_N = 1000
+CEILING_STYLE = dict(color="0.25", linestyle=":", linewidth=1.2, label="ln $N$ ceiling")
+
+
 def load_alpha_data(experiments_dir: Path, missing: list[Path]):
     return _load_nonlinear_sweep(experiments_dir, missing, "alpha", NONLINEAR_ALPHA)
 
@@ -243,6 +251,9 @@ def plot_equations(ax):
 
 
 FIGURE_FONT = "Noto Sans"
+# Width of panel (a) relative to (b) and (d): wide enough that the diagram's labels print
+# at >= 7 pt when the figure is set at its native 510 pt width.
+PANEL_A_RATIO = 1.1
 
 
 def setup_plot_style():
@@ -366,7 +377,7 @@ def main(argv=None):
     )
     parser.add_argument(
         "--diagram", type=Path, default=Path("reports/figures/ml-pws-diagram.png"),
-        help="Panel (a) image, exported from scripts/ml-pws-diagram.drawio "
+        help="Panel (a) image, exported from scripts/ml-pws-diagram.svg "
              "(default: reports/figures/ml-pws-diagram.png)",
     )
     args = parser.parse_args(argv)
@@ -393,17 +404,22 @@ def main(argv=None):
     # Setup plot
     width, height = setup_plot_style()
     fig = plt.figure(figsize=(width, height), layout="constrained")
-    gs = gridspec.GridSpec(2, 3, figure=fig, width_ratios=[1.3, 1, 1])
-
-    ax_eq = fig.add_subplot(gs[:, 0])
-    ax_alpha = fig.add_subplot(gs[0, 1])
-    ax_beta = fig.add_subplot(gs[1, 1])
-    ax_latent = fig.add_subplot(gs[:, 2])
+    # Panel (a) takes the full figure height; the legend sits above (b-d) only, so the
+    # diagram can be printed large enough for its labels to stay >= 7 pt.
+    subfig_eq, subfig_plots = fig.subfigures(1, 2, width_ratios=[PANEL_A_RATIO, 2])
+    ax_eq = subfig_eq.add_subplot()
+    gs = gridspec.GridSpec(2, 2, figure=subfig_plots)
+    ax_alpha = subfig_plots.add_subplot(gs[0, 0])
+    ax_beta = subfig_plots.add_subplot(gs[1, 0])
+    ax_latent = subfig_plots.add_subplot(gs[:, 1])
 
     ax_eq.imshow(mpimg.imread(diagram))
     ax_eq.axis("off")
     plot_alpha(ax_alpha, df_alpha, df_alpha_contrastive)
     plot_beta(ax_beta, df_beta, df_beta_contrastive)
+    ceiling_bits = np.log(CONTRASTIVE_EVAL_N) / np.log(2)
+    for ax in (ax_alpha, ax_beta):
+        ax.axhline(ceiling_bits, zorder=1, **CEILING_STYLE)
     plot_latent_factor(ax_latent, df_latent, df_latent_contrastive)
 
     # Figure-level legend: collect all unique handles, sort by ESTIMATOR_STYLES order
@@ -416,14 +432,16 @@ def main(argv=None):
             if l not in seen and l in label_order:
                 seen[l] = h
     sorted_pairs = sorted(seen.items(), key=lambda x: label_order[x[0]])
-    fig.legend(
+    sorted_pairs.append((CEILING_STYLE["label"], Line2D([], [], **CEILING_STYLE)))
+    subfig_plots.legend(
         [h for _, h in sorted_pairs],
         [l for l, _ in sorted_pairs],
         ncols=4,
-        loc="outside upper center",
+        loc="outside lower center",
+        frameon=False,
     )
 
-    for ax, label in zip([ax_eq, ax_alpha, ax_beta, ax_latent], ["a", "b", "c", "d"]):
+    for ax, label in zip([ax_alpha, ax_beta, ax_latent], ["b", "c", "d"]):
         ax.text(
             0.0,
             1.01,
@@ -436,13 +454,66 @@ def main(argv=None):
             weight="bold",
         )
 
-    # dpi applies to the raster panel (a) inside the PDF; the PNG keeps the figure
-    # default, as in the published version.
-    for suffix, kwargs in (("pdf", {"dpi": 300}), ("png", {})):
-        path = args.out_dir / f"ml_pws_fig_1.{suffix}"
-        fig.savefig(path, **kwargs)
-        print(f"wrote {path}")
+    # Panel label (a) on the same baseline as (b) and (d), at the left edge of the diagram.
+    fig.canvas.draw()
+    to_fig = fig.transFigure.inverted()
+    img_box = to_fig.transform_bbox(ax_eq.get_images()[0].get_window_extent())
+    alpha_box = to_fig.transform_bbox(ax_alpha.get_window_extent())
+    label_y = alpha_box.y1 + 0.01 * alpha_box.height
+    fig.text(
+        img_box.x0, label_y, "a", fontsize=10, va="bottom", ha="left",
+        fontfamily=FIGURE_FONT, weight="bold",
+    )
+
+    # The PDF gets panel (a) as vector graphics when the diagram's PDF export exists
+    # (reports/figures/ml-pws-diagram.pdf, printed from the SVG) and pypdf is installed;
+    # otherwise it embeds the raster PNG at 300 dpi. The PNG keeps the figure default.
+    fig.canvas.draw()
+    image = ax_eq.get_images()[0]
+    diagram_pdf = diagram.with_suffix(".pdf")
+    vector = diagram_pdf.is_file() and _have_pypdf()
+    if not vector:
+        warnings.warn(
+            f"panel (a) of the PDF is raster: needs {diagram_pdf} and pypdf", stacklevel=1
+        )
+    pdf_path = args.out_dir / "ml_pws_fig_1.pdf"
+    if vector:
+        bbox = image.get_window_extent()
+        extent_pt = [v * 72 / fig.dpi for v in (bbox.x0, bbox.y0, bbox.width, bbox.height)]
+        image.set_visible(False)
+        fig.savefig(pdf_path)
+        image.set_visible(True)
+        _overlay_pdf(pdf_path, diagram_pdf, extent_pt)
+    else:
+        fig.savefig(pdf_path, dpi=300)
+    print(f"wrote {pdf_path}")
+    path = args.out_dir / "ml_pws_fig_1.png"
+    fig.savefig(path)
+    print(f"wrote {path}")
     return fig
+
+
+def _have_pypdf() -> bool:
+    try:
+        import pypdf  # noqa: F401
+    except ImportError:
+        return False
+    return True
+
+
+def _overlay_pdf(fig_pdf: Path, diagram_pdf: Path, extent_pt) -> None:
+    """Draw the one-page diagram_pdf into the box extent_pt = (x0, y0, w, h) of fig_pdf."""
+    from pypdf import PdfReader, PdfWriter, Transformation
+
+    writer = PdfWriter(clone_from=PdfReader(fig_pdf))
+    page = writer.pages[0]
+    diagram_page = PdfReader(diagram_pdf).pages[0]
+    x0, y0, w, h = extent_pt
+    sx = w / float(diagram_page.mediabox.width)
+    sy = h / float(diagram_page.mediabox.height)
+    page.merge_transformed_page(diagram_page, Transformation().scale(sx, sy).translate(x0, y0))
+    with open(fig_pdf, "wb") as f:
+        writer.write(f)
 
 
 if __name__ == "__main__":

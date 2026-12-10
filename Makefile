@@ -1,4 +1,4 @@
-.PHONY: data-deps non-git-deps pull-data verify-data push-data data test test-slow esn-data esn-mi nonlinear-data nonlinear-mi nonlinear-mi-contrastive latent-factor-data latent-factor-mi latent-factor-mi-rank0 latent-factor-mi-rank1 latent-factor-mi-contrastive multi-factor-pilot figures figure2 channel-capacity pbs-channel-capacity channel-capacity-sweep pbs-channel-capacity-sweep pbs-channel-capacity-grid pbs-neurons-train neurons-ingest neurons-pws pbs-neurons-pws neurons-pws-generative pbs-neurons-pws-generative neurons-data-study-config neurons-data-study pbs-neurons-data-study neurons-data-study-figure neurons-table neurons-poisson-figure neurons-pws-convergence neurons-pws-convergence-figure pbs-neurons-pws-convergence pbs-neurons-pws-convergence-singles neurons-pws-convergence-singles-figure neurons-channel-capacity-grid-figure neurons-pws-convergence-generative pbs-neurons-pws-convergence-generative neurons-mixture-sweep-config neurons-mixture-sweep pbs-neurons-mixture-sweep
+.PHONY: data-deps non-git-deps pull-data verify-data push-data neuron-rates data-study-rates data testtest-slow esn-data esn-mi nonlinear-data nonlinear-mi nonlinear-mi-contrastive latent-factor-data latent-factor-mi latent-factor-mi-rank0 latent-factor-mi-rank1 latent-factor-mi-contrastive multi-factor-pilot figures figure2 channel-capacity pbs-channel-capacity channel-capacity-sweep pbs-channel-capacity-sweep pbs-channel-capacity-grid pbs-neurons-train neurons-ingest neurons-pws pbs-neurons-pws neurons-pws-generative pbs-neurons-pws-generative neurons-data-study-config neurons-data-study pbs-neurons-data-study neurons-data-study-figure neurons-table neurons-poisson-figure neurons-pws-convergence neurons-pws-convergence-figure pbs-neurons-pws-convergence pbs-neurons-pws-convergence-singles neurons-pws-convergence-singles-figure neurons-channel-capacity-grid-figure neurons-pws-convergence-generative pbs-neurons-pws-convergence-generative neurons-mixture-sweep-config neurons-mixture-sweep pbs-neurons-mixture-sweep
 
 # Regenerate the synthetic input datasets the Figure 1 sweeps are computed from.
 # This was previously declared .PHONY with no rule at all, so the `make data` step the
@@ -269,9 +269,18 @@ NON_GIT_H5_FILES = $(NONLINEAR_H5_FILES) \
 	$(foreach d,20 50,data/mixed_factor/mixed_d$(d)_N5000.h5) \
 	data/mixed_factor/separable_d20.h5
 
+# The per-epoch rate CSVs that models.duckdb is ingested from, packed into one archive
+# (802 files, 1.3 GB -> 52 MB). Sorted and with fixed metadata, so it is reproducible.
+NEURON_RATES = data/neuron_rates.tar.xz
+
+# data_study_figure.py reads one thing from each data-study run's rates/: the experiment PSTH,
+# which is the fixed validation data and identical at every epoch. So the latest epoch's CSV
+# of each of the 100 runs is enough (all 1100 CSVs are 2.8 GB; these are 258 MB, ~30 MB packed).
+DATA_STUDY_RATES = data/data_study_rates.tar.xz
+
 DATA_DEPS_CMD = python scripts/dev/data_deps.py \
 	--static $(DATA_DEPS_STATIC) \
-	--generated $(NON_GIT_H5_FILES) \
+	--generated $(NON_GIT_H5_FILES) $(NEURON_RATES) $(DATA_STUDY_RATES) \
 	--checkpoints "$(JOINT_CKPT)" "$(SINGLE_CKPT)"
 
 data-deps:
@@ -295,8 +304,31 @@ pull-data:
 verify-data:
 	python -m ml_pws.data.remote verify $(PULL)
 
-push-data:
+# Builds the rate-CSV archive first when the CSVs are on this machine (the cluster).
+push-data: $(if $(wildcard experiments/neurons/*/version_*/rates),$(NEURON_RATES)) \
+           $(if $(wildcard experiments/neurons_data_study/*/version_*/rates),$(DATA_STUDY_RATES))
 	$(DATA_DEPS_CMD) --untracked-only --paths | python -m ml_pws.data.remote push -
+
+$(NEURON_RATES):
+	find experiments/neurons -path '*/rates/epoch=*.csv' -print0 | LC_ALL=C sort -z | \
+	  XZ_OPT='-6 -T0' tar --null -T - --mtime=@0 --owner=0 --group=0 --numeric-owner --mode='u=rw,go=r' -cJf $@
+
+# Fetch the published rate CSVs and unpack them into experiments/neurons/*/version_*/rates/,
+# after which `rm models.duckdb && make models.duckdb` rebuilds the results database.
+neuron-rates:
+	python -m ml_pws.data.remote pull $(NEURON_RATES)
+	tar -xJf $(NEURON_RATES)
+
+$(DATA_STUDY_RATES):
+	for d in experiments/neurons_data_study/*/version_*/rates; do \
+	  n=$$(ls $$d | sed -n 's/^epoch=\([0-9]*\)\.csv$$/\1/p' | sort -n | tail -1); \
+	  echo "$$d/epoch=$$n.csv"; \
+	done | LC_ALL=C sort | XZ_OPT='-6 -T0' tar -T - --mtime=@0 --owner=0 --group=0 --numeric-owner --mode='u=rw,go=r' -cJf $@
+
+# Fetch the data-study rate CSVs; `make neurons-data-study-figure` then builds from a clone.
+data-study-rates:
+	python -m ml_pws.data.remote pull $(DATA_STUDY_RATES)
+	tar -xJf $(DATA_STUDY_RATES)
 
 # All targets distributed across PBS array jobs — one entry per slot.
 # Array size: make -s print-PBS_N_JOBS  (prints the -J upper bound)
@@ -665,29 +697,31 @@ figures: reports/figures/ml_pws_fig_1.png reports/figures/figure2.png
 # them would let `make figures` silently launch 400-epoch training runs to regenerate a
 # missing one. figure1.py fails with the list of missing inputs instead.
 #
-# Nor does it depend on ml-pws-diagram.png below. That PNG is committed and its .drawio
+# Nor does it depend on ml-pws-diagram.png below. That PNG is committed and its .svg
 # source is often newer, so making it a prerequisite meant `make figures` tried to
-# re-export it and failed on any machine without the drawio CLI.
+# re-export it and failed on any machine without an SVG converter.
 reports/figures/ml_pws_fig_1.png: scripts/figure1.py
 	python scripts/figure1.py
 
-# Panel (a) of Figure 1. The export needs the drawio CLI, which is not part of the Python
-# environment, so the PNG is committed and this rule exists only to refresh it after
-# editing the source: `make reports/figures/ml-pws-diagram.png`. Nothing depends on it.
-reports/figures/ml-pws-diagram.png: scripts/ml-pws-diagram.drawio
-	@command -v drawio >/dev/null || { \
-	  echo "drawio CLI not found. $@ is committed, so this is only needed after editing $<."; \
-	  echo "Install drawio, or export manually: File > Export as > PNG, zoom 200%."; \
+# Panel (a) of Figure 1, rendered from its SVG source (text in Noto Sans, so install it
+# first). The PNG and its vector twin ml-pws-diagram.pdf (printed from the same SVG; figure1.py
+# overlays it on the PDF when pypdf is installed) are committed and this rule exists only to refresh it after editing the
+# source: `make reports/figures/ml-pws-diagram.png`. Nothing depends on it.
+reports/figures/ml-pws-diagram.png: scripts/ml-pws-diagram.svg
+	@command -v rsvg-convert >/dev/null || { \
+	  echo "rsvg-convert not found. $@ is committed, so this is only needed after editing $<."; \
+	  echo "Install librsvg, or export the SVG to PNG at 2x by hand."; \
 	  exit 1; }
-	drawio --export --format png --scale 2 --output $@ $<
+	rsvg-convert --zoom 2 --output $@ $<
 
 figure2: reports/figures/figure2.png
 
-reports/figures/figure2.png: models.duckdb data/barmovie0113extended.data
+reports/figures/figure2.png: models.duckdb data/barmovie0113extended.data $(CC_OPTIMUM_SWEEP_JSON)
 	python scripts/neurons/figure2.py \
 	  --db models.duckdb \
 	  --data data/barmovie0113extended.data \
 	  --cc-grid-dir $(CC_GRID_DIR) \
+	  --cc-sweep $(CC_OPTIMUM_SWEEP_JSON) \
 	  --pws-convergence $(CONVERGENCE_JSON) \
 	  --joint-version $(CC_VERSION) \
 	  --out reports/figures/figure2.png
@@ -849,9 +883,8 @@ neurons-pws-convergence-figure: $(CONVERGENCE_FIG)
 # pws_convergence_generative_expstim_v%.pdf is the model-mismatch comparison: put it beside
 # pws_convergence_v%.pdf (same version) and you have the same model on the same stimulus,
 # estimated generatively (model is ground truth) vs data-driven (bounded by model mismatch).
-# pws_convergence_generative_capacity_v%.pdf is the bias-corrected capacity at the CC optimum;
-# it needs channel-capacity-sweep to have run first for that version, and until then make
-# will report that it has no rule to build the figure.
+# pws_convergence_generative_capacity_v%.pdf is the bias-corrected capacity at the CC optimum,
+# from the committed M sweep (channel-capacity-optimum-sweep) that Figure 2c is read from.
 GENERATIVE_CONVERGENCE_TMAX  := 1.0
 GENERATIVE_CONVERGENCE_FLAGS ?= --min-duration 0.0 \
 	--max-duration $(GENERATIVE_CONVERGENCE_TMAX) --fit-step 0.2
@@ -869,7 +902,7 @@ reports/figures/neurons/pws_convergence_generative_expstim_v%.pdf: \
 	  --out $@
 
 reports/figures/neurons/pws_convergence_generative_capacity_v%.pdf: \
-		experiments/neurons/joint_neurons/version_%/pws_generative_convergence.json \
+		experiments/neurons/joint_neurons/version_%/pws_generative_convergence_grid_optimum.json \
 		scripts/neurons/pws_convergence_figure.py
 	python scripts/neurons/pws_convergence_figure.py \
 	  --results $< \
