@@ -20,6 +20,11 @@ estimator (ML-PWS, DoE, MINE, SMILE, InfoNCE) is plotted as the median of its te
 MI over N_SEEDS training seeds on the same dataset.  Ground truth (PWS) and
 Gaussian involve no network training.
 
+Panel (d) mimics a limited amount of data: its trained estimators come from
+<experiments-dir>/budget/, where validation and test sets have the same size N as the
+training set and every seed has its own freshly drawn dataset.  The ground truth
+there still comes from <experiments-dir>/latent_factor_rank1/.
+
 A missing input is a hard error -- silently dropping it would produce a figure with
 curves quietly absent, which is indistinguishable from a real result.
 
@@ -75,18 +80,19 @@ ESTIMATOR_STYLES = {
 N_SEEDS = 10
 
 
-def _seed_test_mi(f):
+def _seed_test_mi(f, root="seeds", name=None):
     """Per-estimator median test MI over the seed runs matching result ``f``.
 
-    Looks in <experiments>/seeds/<group>/seed*/<name>.json.  Returns {} if that
-    group has no seed runs; an incomplete or non-finite set is a hard error.
+    Looks in <experiments>/<root>/<group>/seed*/<name>.json.  Returns {} if that
+    group has no seed runs (only allowed for root="seeds"); an incomplete or
+    non-finite set is a hard error.
     """
-    group = f.parent.parent / "seeds" / f.parent.name
-    if not group.is_dir():
+    group = f.parent.parent / root / f.parent.name
+    if root == "seeds" and not group.is_dir():
         return {}
     runs = []
     for k in range(N_SEEDS):
-        with open(group / f"seed{k}" / f.name) as fo:
+        with open(group / f"seed{k}" / (name or f.name)) as fo:
             runs.append(json.load(fo)["mi_test"])
     out = {}
     for estimator in runs[0]:
@@ -97,13 +103,13 @@ def _seed_test_mi(f):
     return out
 
 
-def load_mi_result(f):
+def load_mi_result(f, seed_root="seeds", seed_name=None):
     with open(f) as fo:
         jo = json.load(fo)
         data = {}
         # Held-out test MI replaces the validation MI wherever it exists.
         mi = {**jo["mi"], **jo.get("mi_test", {})}
-        seeds = _seed_test_mi(f)
+        seeds = _seed_test_mi(f, seed_root, seed_name)
         for estimator, result in mi.items():
             result = seeds.get(estimator, result)
             new_item = {
@@ -142,28 +148,53 @@ def load_mi_result_contrastive(f):
         return pl.DataFrame(rows)
 
 
-LATENT_FACTOR_N = [20, 50, 100, 200, 500, 1000, 2000, 5000]
+def load_budget_contrastive(experiments_dir: Path, name: str):
+    """Median test MI over the N_SEEDS single-seed contrastive runs of panel (d)."""
+    group = experiments_dir / "budget" / "latent_factor_contrastive"
+    runs = []
+    for k in range(N_SEEDS):
+        with open(group / f"seed{k}" / name) as fo:
+            runs.append(json.load(fo)["mi"])
+    rows = []
+    for estimator in runs[0]:
+        v = np.array([r[estimator]["test_mi"][0] for r in runs])
+        if not np.isfinite(v).all():
+            raise SystemExit(f"non-finite {estimator} results for {name}: {v}")
+        rows.append({"Estimator": estimator, "MI (nats)": float(np.median(v))})
+    return pl.DataFrame(rows)
+
+
+LATENT_FACTOR_N = [100, 200, 500, 1000, 2000, 5000, 10000]
+# The ground truth does not depend on the amount of training data; sizes without
+# their own reference run take it from the largest one that has it.
+LARGEST_REFERENCE_N = 5000
 NONLINEAR_ALPHA = [0.1] + [x * 0.5 for x in range(1, 21)]
 NONLINEAR_BETA = [0.1] + list(range(1, 21))
 
 
 def load_latent_factor_data(experiments_dir: Path, missing: list[Path]):
-    variants = ["contrastive", "rank0", "rank1"]
     results = []
     results_contrastive = []
     for N in LATENT_FACTOR_N:
-        for v in variants:
-            path = experiments_dir / f"latent_factor_{v}" / f"latent_factor_N{N}.json"
-            if not path.is_file():
-                missing.append(path)
-                continue
-            if v != "contrastive":
-                rank = 1 if v == "rank1" else 0
-                results.append(load_mi_result(path).with_columns(rank=rank))
-            else:
-                results_contrastive.append(
-                    load_mi_result_contrastive(path).with_columns(n_train=N)
-                )
+        name = f"latent_factor_N{N}.json"
+        reference = f"latent_factor_N{min(N, LARGEST_REFERENCE_N)}.json"
+        truth = [experiments_dir / f"latent_factor_rank{r}" / reference for r in (0, 1)]
+        runs = [
+            experiments_dir / "budget" / f"latent_factor_{v}" / f"seed{k}" / name
+            for v in ("rank0", "rank1", "contrastive")
+            for k in range(N_SEEDS)
+        ]
+        absent = [path for path in truth + runs if not path.is_file()]
+        if absent:
+            missing.extend(absent)
+            continue
+        for rank, path in enumerate(truth):
+            results.append(
+                load_mi_result(path, "budget", name).with_columns(rank=rank, n_train=pl.lit(N))
+            )
+        results_contrastive.append(
+            load_budget_contrastive(experiments_dir, name).with_columns(n_train=N)
+        )
     if missing:
         return None, None
     return pl.concat(results), pl.concat(results_contrastive)
@@ -193,9 +224,9 @@ def _load_nonlinear_sweep(experiments_dir: Path, missing: list[Path], param: str
 
 
 # Upper bound of the InfoNCE estimate, ln N for N candidate pairs per comparison,
-# drawn in panels (b, c).  The plotted values are evaluated on the whole held-out test
-# split at once, so N is its size (--n-test of the dataset generators), not the
-# training batch size.
+# drawn in panels (b-d).  The plotted values are evaluated on the whole held-out test
+# split at once, so N is its size, not the training batch size.  It is fixed in panels
+# (b, c); in panel (d) the test set has the same size as the training set.
 CONTRASTIVE_EVAL_N = 1000
 CEILING_STYLE = dict(color="0.25", linestyle=":", linewidth=1.2, label="ln $N$ ceiling")
 
@@ -417,9 +448,12 @@ def main(argv=None):
     ax_eq.axis("off")
     plot_alpha(ax_alpha, df_alpha, df_alpha_contrastive)
     plot_beta(ax_beta, df_beta, df_beta_contrastive)
-    ceiling_bits = np.log(CONTRASTIVE_EVAL_N) / np.log(2)
     for ax in (ax_alpha, ax_beta):
-        ax.axhline(ceiling_bits, zorder=1, **CEILING_STYLE)
+        ax.axhline(np.log2(CONTRASTIVE_EVAL_N), zorder=1, **CEILING_STYLE)
+    ax_latent.plot(
+        LATENT_FACTOR_N, np.log2(LATENT_FACTOR_N), zorder=1,
+        **{**CEILING_STYLE, "label": "_ceiling"},
+    )
     plot_latent_factor(ax_latent, df_latent, df_latent_contrastive)
 
     # Figure-level legend: collect all unique handles, sort by ESTIMATOR_STYLES order

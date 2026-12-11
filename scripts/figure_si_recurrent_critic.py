@@ -1,0 +1,129 @@
+"""SI figure: contrastive estimators with the recurrent critic vs. the original critic.
+
+    a  MI vs. alpha on the nonlinear model
+    b  MI vs. beta on the nonlinear model
+    c  MI vs. amount of training data on the latent-factor model
+
+Lines are medians over 10 seeds, bands 95% bootstrap confidence intervals of the median.
+Recurrent critic: experiments/recurrent_critic (batch 256; SMILE checkpoint selected on
+the Jensen-Shannon loss).  Original critic: the same runs as the main text (full batch;
+SMILE checkpoint selected on its estimate).
+
+Run from the repository root:  python scripts/figure_si_recurrent_critic.py [--out-dir DIR]
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+from matplotlib import pyplot as plt
+from matplotlib.lines import Line2D
+
+sys.path.insert(0, "scripts")
+import figure1 as f1
+
+E = Path("experiments")
+EST = {"InfoNCE": ("#2a78d6", "^"), "MINE": ("#1baf7a", "v"), "SMILE": ("#7b52ab", "<")}
+MLPWS = f1.ESTIMATOR_STYLES["ML-PWS"]["color"]
+rng = np.random.default_rng(0)
+
+
+def load(path):
+    with open(path) as f:
+        return json.load(f)
+
+
+def recurrent(group, name, est):
+    key = "test_mi_js_selected" if est == "SMILE" else "test_mi"
+    return [load(E / "recurrent_critic" / group / est / f"seed{k}" / name)["mi"][est][key][0] for k in range(10)]
+
+
+def original_nonlinear(name, est):
+    v = load(E / "seeds/nonlinear_model_contrastive" / name)["mi"][est]["test_mi"]
+    assert len(v) == 10
+    return v
+
+
+def original_latent(name, est):
+    return [load(E / "budget/latent_factor_contrastive" / f"seed{k}" / name)["mi"][est]["test_mi"][0] for k in range(10)]
+
+
+def mlpws(folder, name):
+    return [load(E / folder / f"seed{k}" / name)["mi_test"]["ML-PWS"][-1] for k in range(10)]
+
+
+def truth(path):
+    d = load(path)
+    return {**d["mi"], **d.get("mi_test", {})}["PWS"][-1] / np.log(2)
+
+
+def curve(ax, x, runs, color, marker, dashed=False):
+    """Median (bit) with 95% bootstrap CI over seeds; runs[i] are the seed values at x[i]."""
+    v = np.array(runs) / np.log(2)
+    med = np.median(v, axis=1)
+    lo, hi = np.array([np.percentile(np.median(rng.choice(r, (10000, len(r))), axis=1), [2.5, 97.5]) for r in v]).T
+    ax.fill_between(x, lo, hi, color=color, alpha=0.12 if dashed else 0.25, linewidth=0)
+    ax.plot(x, med, color=color, marker=marker, linewidth=1.2, markersize=3.5,
+            linestyle="--" if dashed else "-", markerfacecolor="white" if dashed else color,
+            markeredgewidth=0.7 if dashed else 0.0, markeredgecolor=color)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out-dir", type=Path, default=Path("reports/figures"))
+    args = parser.parse_args()
+    width, _ = f1.setup_plot_style()
+    fig, axes = plt.subplots(1, 3, figsize=(width, 2.9), layout="constrained")
+
+    for ax, param, values, xlabel in (
+        (axes[0], "alpha", f1.NONLINEAR_ALPHA, r"$\alpha$ (signal-to-noise ratio)"),
+        (axes[1], "beta", f1.NONLINEAR_BETA, r"$\beta$ (nonlinearity)"),
+    ):
+        names = [f"nonlinear_{param}{float(v):.1f}.json" for v in values]
+        ax.plot(values, [truth(E / "nonlinear_model" / n) for n in names], color="black", linewidth=1.5, zorder=5)
+        curve(ax, values, [mlpws("seeds/nonlinear_model", n) for n in names], MLPWS, "o")
+        for est, (c, m) in EST.items():
+            curve(ax, values, [original_nonlinear(n, est) for n in names], c, m, dashed=True)
+            curve(ax, values, [recurrent("nonlinear", n, est) for n in names], c, m)
+        ax.axhline(np.log2(1000), **f1.CEILING_STYLE)
+        ax.set_xlabel(xlabel)
+        ax.set_ylim(0, 31)
+
+    ax, sizes = axes[2], f1.LATENT_FACTOR_N
+    names = [f"latent_factor_N{n}.json" for n in sizes]
+    ref = [E / "latent_factor_rank1" / f"latent_factor_N{min(n, f1.LARGEST_REFERENCE_N)}.json" for n in sizes]
+    ax.plot(sizes, [truth(p) for p in ref], color="black", linewidth=1.5, zorder=5)
+    curve(ax, sizes, [mlpws("budget/latent_factor_rank1", n) for n in names], MLPWS, "o")
+    for est, (c, m) in EST.items():
+        curve(ax, sizes, [original_latent(n, est) for n in names], c, m, dashed=True)
+        curve(ax, sizes, [recurrent("latent", n, est) for n in names], c, m)
+    ax.plot(sizes, np.log2(sizes), **f1.CEILING_STYLE)
+    ax.set_xscale("log")
+    ax.set_xlabel("training data")
+    ax.set_ylim(-2, 18)
+
+    axes[0].set_ylabel("MI (bit)")
+    for ax, label in zip(axes, "abc"):
+        ax.grid()
+        ax.set_title(label, loc="left", fontweight="bold", fontsize=10)
+
+    def key(label, **kw):
+        return Line2D([], [], label=label, **kw)
+
+    handles = [key("ground truth", color="black", linewidth=1.5),
+               key("ML-PWS", color=MLPWS, marker="o", linewidth=1.2)]
+    handles += [key(e, color=c, marker=m, linewidth=1.2) for e, (c, m) in EST.items()]
+    handles += [key("recurrent critic", color="0.35", linewidth=1.2),
+                key("original critic", color="0.35", linewidth=1.2, linestyle="--"),
+                key(r"ln $N$ ceiling", color="0.25", linestyle=":", linewidth=1.2)]
+    fig.legend(handles=handles, loc="outside lower center", ncols=4, frameon=False)
+
+    args.out_dir.mkdir(parents=True, exist_ok=True)
+    fig.savefig(args.out_dir / "si_recurrent_critic.pdf")
+    fig.savefig(args.out_dir / "si_recurrent_critic.png", dpi=250)
+    print("wrote", args.out_dir)
+
+
+if __name__ == "__main__":
+    main()
