@@ -77,7 +77,7 @@ each output reads; the one exception, the neuron table, is marked.
 
 | output | target | script | inputs |
 |---|---|---|---|
-| `reports/figures/ml_pws_fig_1.*` | `make figures` | `scripts/figure1.py` | `experiments/nonlinear_model{,_contrastive}/`, `experiments/latent_factor_*/`, `reports/figures/ml-pws-diagram.{png,pdf}` (vector panel (a) needs `pypdf`) |
+| `reports/figures/ml_pws_fig_1.*` | `make figures` | `scripts/figure1.py` | `experiments/{nonlinear_model,seeds,budget,feedforward_critic_b256}/`, `experiments/latent_factor_rank{0,1}/`, `reports/figures/ml-pws-diagram.{png,pdf}` (vector panel (a) needs `pypdf`) |
 | `reports/figures/figure2.*` | `make figure2` | `scripts/neurons/figure2.py` | `models.duckdb`², `data/barmovie0113extended.data`, `experiments/neurons/joint_neurons/version_22/{channel_capacity_grid/,pws_convergence.json,pws_generative_convergence_grid_optimum.json}`, `experiments/neurons/neuron_*/version_0/pws_convergence.json` |
 | `reports/figures/mixed_factor_estimates_vs_rank.*` | see script docstring (needs rhdt-mpl via `uv run --with`) | `scripts/mixed_factor_figure.py` | `experiments/mixed_factor/estimates_vs_rank.json` |
 | `reports/figures/neurons/pws_convergence_v22.pdf` | `make neurons-pws-convergence-figure` | `scripts/neurons/pws_convergence_figure.py` | `experiments/neurons/joint_neurons/version_22/pws_convergence.json` |

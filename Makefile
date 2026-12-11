@@ -51,7 +51,6 @@ $(foreach b,$(BETA_VALUES),$(eval $(call nonlinear_beta_rule,$(b))))
 
 NONLINEAR_H5_FILES := $(foreach a,$(ALPHA_VALUES),data/nonlinear_model/nonlinear_alpha$(a).h5) $(foreach b,$(BETA_VALUES),data/nonlinear_model/nonlinear_beta$(b).h5)
 NONLINEAR_MI_JSON_FILES          := $(patsubst data/nonlinear_model/%.h5,experiments/nonlinear_model/%.json,$(NONLINEAR_H5_FILES))
-NONLINEAR_CONTRASTIVE_JSON_FILES := $(patsubst data/nonlinear_model/%.h5,experiments/nonlinear_model_contrastive/%.json,$(NONLINEAR_H5_FILES))
 
 nonlinear-data: $(NONLINEAR_H5_FILES)
 
@@ -65,17 +64,7 @@ experiments/nonlinear_model/%.json: data/nonlinear_model/%.h5
 		--hidden-size 32 \
 		--n-epochs 400
 
-CONTRASTIVE_FLAGS ?= --score-fn bilinear --batch-size 0 --n-epochs 5000 --patience 800 --n-seeds 1 --smile-clip 5
-
-experiments/nonlinear_model_contrastive/%.json: data/nonlinear_model/%.h5
-	mkdir -p $(@D)
-	python scripts/estimate_contrastive_mi.py \
-		-i $< \
-		-o $@ \
-		$(CONTRASTIVE_FLAGS)
-
-nonlinear-mi:             $(NONLINEAR_MI_JSON_FILES)
-nonlinear-mi-contrastive: $(NONLINEAR_CONTRASTIVE_JSON_FILES)
+nonlinear-mi: $(NONLINEAR_MI_JSON_FILES)
 
 INPUT_SCALES := 0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1.0 1.1 1.2 1.3 1.4 1.5 1.6 1.7 1.8 1.9 2.0
 
@@ -149,20 +138,6 @@ experiments/latent_factor_rank0/%.json: data/latent_factor/%.h5
 LATENT_FACTOR_JSON_FILES_RANK0 := $(patsubst data/latent_factor/%.h5,experiments/latent_factor_rank0/%.json,$(LATENT_FACTOR_H5_FILES))
 
 latent-factor-mi-rank0: $(LATENT_FACTOR_JSON_FILES_RANK0)
-
-# --- Contrastive (MINE / SMILE / InfoNCE) ---
-LATENT_FACTOR_CONTRASTIVE_FLAGS ?= --score-fn bilinear --batch-size 0 --n-epochs 5000 --patience 800 --n-seeds 3 --smile-clip 5
-
-experiments/latent_factor_contrastive/%.json: data/latent_factor/%.h5
-	mkdir -p $(@D)
-	python scripts/estimate_contrastive_mi.py \
-		-i $< \
-		-o $@ \
-		$(LATENT_FACTOR_CONTRASTIVE_FLAGS)
-
-LATENT_FACTOR_JSON_FILES_CONTRASTIVE := $(patsubst data/latent_factor/%.h5,experiments/latent_factor_contrastive/%.json,$(LATENT_FACTOR_H5_FILES))
-
-latent-factor-mi-contrastive: $(LATENT_FACTOR_JSON_FILES_CONTRASTIVE)
 
 latent-factor-mi: latent-factor-mi-rank0 latent-factor-mi-rank1 latent-factor-mi-contrastive
 
@@ -270,8 +245,7 @@ LATENT_BUDGET_H5_FILES := $(foreach k,$(BUDGET_SEEDS),$(foreach n,$(LATENT_BUDGE
 
 latent-budget-data: $(LATENT_BUDGET_H5_FILES)
 
-# DoE and ML-PWS (rank 1 and mean-field) and the contrastive estimators with the
-# feed-forward critic.  The stem is seed<k>/latent_factor_N<n>.
+# DoE and ML-PWS (rank 1 and mean-field).  The stem is seed<k>/latent_factor_N<n>.
 budget_seed = $(patsubst seed%/,%,$(dir $*))
 
 experiments/budget/latent_factor_rank1/%.json: data/latent_factor_budget/%.h5
@@ -284,10 +258,30 @@ experiments/budget/latent_factor_rank0/%.json: data/latent_factor_budget/%.h5
 	python scripts/estimate_mi.py -i $< -o $@ --seed $(budget_seed) --estimators DoE ML-PWS \
 		--hidden-size 64 --num-layers 2 --n-epochs 400 --pws-particles 1024 --rank 0
 
-experiments/budget/latent_factor_contrastive/%.json: data/latent_factor_budget/%.h5
-	mkdir -p $(@D)
-	python scripts/estimate_contrastive_mi.py -i $< -o $@ --seed $(budget_seed) --n-seeds 1 \
-		--score-fn bilinear --batch-size 0 --n-epochs 5000 --patience 800 --smile-clip 5
+# --- Contrastive estimators of Figure 1 (MINE / SMILE / InfoNCE, feed-forward critic) ---
+# Mini-batches of 256; validation and test estimates use all trials in one score matrix.
+# One run per dataset, estimator and seed; all training settings are in
+# scripts/recurrent_critic.py.
+CONTRASTIVE_ESTIMATORS := InfoNCE MINE SMILE
+FEEDFORWARD_LATENT_N := 100 200 500 1000 2000 5000 10000
+FEEDFORWARD_DIR := experiments/feedforward_critic_b256
+
+# $(1) model, $(2) dataset, $(3) estimator, $(4) seed, $(5) input file
+define feedforward_rule
+$(FEEDFORWARD_DIR)/$(1)/$(3)/seed$(4)/$(2).json: $(5)
+	PYTHONPATH=.:scripts python scripts/recurrent_critic.py run --critic feedforward $(1) $(2) $(3) $(4)
+endef
+$(foreach e,$(CONTRASTIVE_ESTIMATORS),$(foreach k,$(BUDGET_SEEDS),\
+  $(foreach f,$(NONLINEAR_H5_FILES),$(eval $(call feedforward_rule,nonlinear,$(basename $(notdir $(f))),$(e),$(k),$(f))))\
+  $(foreach n,$(FEEDFORWARD_LATENT_N),$(eval $(call feedforward_rule,latent,latent_factor_N$(n),$(e),$(k),data/latent_factor_budget/seed$(k)/latent_factor_N$(n).h5)))))
+
+FEEDFORWARD_NONLINEAR_JSON_FILES := $(foreach e,$(CONTRASTIVE_ESTIMATORS),$(foreach k,$(BUDGET_SEEDS),\
+  $(patsubst data/nonlinear_model/%.h5,$(FEEDFORWARD_DIR)/nonlinear/$(e)/seed$(k)/%.json,$(NONLINEAR_H5_FILES))))
+FEEDFORWARD_LATENT_JSON_FILES := $(foreach e,$(CONTRASTIVE_ESTIMATORS),$(foreach k,$(BUDGET_SEEDS),\
+  $(foreach n,$(FEEDFORWARD_LATENT_N),$(FEEDFORWARD_DIR)/latent/$(e)/seed$(k)/latent_factor_N$(n).json)))
+
+nonlinear-mi-contrastive: $(FEEDFORWARD_NONLINEAR_JSON_FILES)
+latent-factor-mi-contrastive: $(FEEDFORWARD_LATENT_JSON_FILES)
 
 # --- Recurrent critic (SI) ---
 # Training: scripts/recurrent_critic.py (one run), scripts/modal_recurrent_critic.py (GPU).
@@ -386,10 +380,10 @@ data-study-rates:
 # Array size: make -s print-PBS_N_JOBS  (prints the -J upper bound)
 PBS_TARGETS := \
     $(NONLINEAR_MI_JSON_FILES) \
-    $(NONLINEAR_CONTRASTIVE_JSON_FILES) \
+    $(FEEDFORWARD_NONLINEAR_JSON_FILES) \
     $(LATENT_FACTOR_JSON_FILES_RANK0) \
     $(LATENT_FACTOR_JSON_FILES_RANK1) \
-    $(LATENT_FACTOR_JSON_FILES_CONTRASTIVE)
+    $(FEEDFORWARD_LATENT_JSON_FILES)
 
 PBS_N_JOBS := $(shell echo $$(($(words $(PBS_TARGETS)) - 1)))
 
