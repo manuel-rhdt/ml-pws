@@ -41,6 +41,8 @@ Reading the results
 """
 
 import argparse
+import platform
+import time
 import json
 from pathlib import Path
 
@@ -72,6 +74,7 @@ from ml_pws.mutual_information import (
     InfoNCEEstimator,
     BilinearScore,
     ConcatMLPScore,
+    RecurrentScore,
 )
 
 
@@ -100,15 +103,27 @@ def _train_lightning(
         shuffle=False,
     )
     collector = _ValMICollector()
+    monitor, mode = "val_mi", "max"
+    if name == "SMILE" and args.smile_select == "js":
+        monitor, mode = "val_js_loss", "min"
     checkpoint = ModelCheckpoint(
-        monitor="val_mi", mode="max", save_top_k=1, filename="best-{epoch}",
+        monitor=monitor, mode=mode, save_top_k=1, filename="best-{epoch}",
     )
     callbacks = [collector, checkpoint]
+    # SMILE selected on its estimate: also keep the checkpoint with the lowest
+    # Jensen-Shannon loss, so both selection rules come out of one training run.
+    # Early stopping still follows `monitor` only.
+    js_checkpoint = None
+    if name == "SMILE" and monitor == "val_mi":
+        js_checkpoint = ModelCheckpoint(
+            monitor="val_js_loss", mode="min", save_top_k=1, filename="bestjs-{epoch}",
+        )
+        callbacks.append(js_checkpoint)
     if args.patience > 0:
         # check_finite stops training if val_mi becomes NaN (e.g. diverged MINE);
         # the best checkpoint from before the divergence is still reloaded below.
         callbacks.append(EarlyStopping(
-            monitor="val_mi", mode="max", patience=args.patience, check_finite=True,
+            monitor=monitor, mode=mode, patience=args.patience, check_finite=True,
         ))
     logger = CSVLogger(log_dir, name=name)
     trainer = L.Trainer(
@@ -123,12 +138,16 @@ def _train_lightning(
         gradient_clip_algorithm="norm" if args.grad_clip > 0 else None,
     )
     trainer.fit(model, train_dl, val_dl)
+    model.js_checkpoint_path = js_checkpoint.best_model_path if js_checkpoint else ""
 
     best_val_mi, best_epoch = float("nan"), -1
     if checkpoint.best_model_path:
         ckpt = torch.load(checkpoint.best_model_path, map_location="cpu")
         model.load_state_dict(ckpt["state_dict"])
         best_val_mi = float(checkpoint.best_model_score)
+        if monitor != "val_mi":  # the score is then a loss, not an MI value
+            model.eval()
+            best_val_mi = model.mutual_information(s_val, x_val)
         best_epoch = int(ckpt["epoch"])
     return model, Path(logger.log_dir), collector.values, best_val_mi, best_epoch
 
@@ -154,15 +173,23 @@ def _run_contrastive(
     best_mi: list[float] = []
     best_epochs: list[int] = []
     test_mi: list[float] = []
+    test_mi_js: list[float] = []
+    wall_seconds: list[float] = []
+    cpu_seconds: list[float] = []
+    best_epochs_js: list[int] = []
     log_dirs: list[str] = []
 
-    for seed in range(args.n_seeds):
+    for seed in range(args.seed, args.seed + args.n_seeds):
         L.seed_everything(seed)
+        wall_start, cpu_start = time.perf_counter(), time.process_time()
         estimator = make_estimator()
         model, ld, val_mi_curve, best, best_epoch = _train_lightning(
             estimator, s_train, x_train, s_val, x_val,
             args, log_dir, name,
         )
+        # training only (incl. per-epoch validation); CPU time sums over all threads
+        wall_seconds.append(time.perf_counter() - wall_start)
+        cpu_seconds.append(time.process_time() - cpu_start)
         curves.append(val_mi_curve)
         best_mi.append(best)
         best_epochs.append(best_epoch)
@@ -171,13 +198,23 @@ def _run_contrastive(
             # Best (val-selected) checkpoint evaluated on data never used for
             # training, early stopping or checkpoint selection.
             test_mi.append(model.mutual_information(s_test, x_test))
+            if model.js_checkpoint_path:
+                ckpt = torch.load(model.js_checkpoint_path, map_location="cpu")
+                model.load_state_dict(ckpt["state_dict"])
+                test_mi_js.append(model.mutual_information(s_test, x_test))
+                best_epochs_js.append(int(ckpt["epoch"]))
 
     # "best_val_mi" is the val MI of the checkpoint selected on validation (the
     # number to report); "curves" keeps the full per-epoch trajectory, which ends
     # at the early-stopping epoch rather than at the best epoch.
-    out = {"curves": curves, "best_val_mi": best_mi, "best_epoch": best_epochs}
+    out = {"curves": curves, "best_val_mi": best_mi, "best_epoch": best_epochs,
+           "wall_seconds": wall_seconds, "cpu_seconds": cpu_seconds,
+           "n_threads": torch.get_num_threads(), "host": platform.node()}
     if test_mi:
         out["test_mi"] = test_mi
+    if test_mi_js:
+        out["test_mi_js_selected"] = test_mi_js
+        out["best_epoch_js"] = best_epochs_js
     return out, log_dirs
 
 
@@ -212,15 +249,25 @@ def main():
                         help="Adam learning rate.")
     parser.add_argument("--grad-clip", type=float, default=1.0,
                         help="Gradient norm clipping (0 = disabled).")
+    parser.add_argument("--seed", type=int, default=0,
+                        help="First training seed.")
     parser.add_argument("--n-seeds", type=int, default=5,
                         help="Number of random seeds; results reported as mean ± std.")
+    parser.add_argument("--smile-select", choices=["estimate", "js"], default="estimate",
+                        help="SMILE early stopping and checkpoint selection: highest "
+                             "validation estimate, or lowest validation Jensen-Shannon "
+                             "(training) loss.")
     parser.add_argument("--smile-clip", type=float, default=5.0,
                         help="SMILE clipping range τ; scores are clamped to [-τ, τ]. "
                              "Ceiling ≈ 2τ nats, so set τ > target_MI/2.")
-    parser.add_argument("--score-fn", choices=["bilinear", "concat"], default="concat",
+    parser.add_argument("--score-fn", choices=["bilinear", "concat", "lstm"], default="concat",
                         help="Critic score function: "
                              "'bilinear' (enc_s(s)·enc_x(x), O(N) memory) or "
-                             "'concat' (MLP([s,x]), O(N²) memory).")
+                             "'concat' (MLP([s,x]), O(N²) memory) or "
+                             "'lstm' (sum over time of LSTM embeddings; "
+                             "--hidden-size is the LSTM size).")
+    parser.add_argument("--embed-dim", type=int, default=32,
+                        help="Per-time-step embedding size of the lstm critic.")
     args = parser.parse_args()
 
     # ------------------------------------------------------------------ #
@@ -252,6 +299,13 @@ def main():
     score_cls = BilinearScore if args.score_fn == "bilinear" else ConcatMLPScore
 
     def make_score_fn():
+        if args.score_fn == "lstm":
+            return RecurrentScore(
+                s_train.shape[1],
+                x_train.shape[1] if x_train.dim() == 3 else 1,  # (N, T) = one channel
+                s_train.shape[-1],
+                args.hidden_size, args.num_layers, args.embed_dim,
+            )
         return score_cls(s_flat_dim, x_flat_dim, args.hidden_size, args.num_layers)
 
     log_dir = args.output.parent / "logs" / args.output.stem

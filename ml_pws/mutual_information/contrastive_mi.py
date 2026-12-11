@@ -398,6 +398,55 @@ class BilinearScore(_ScoreFunction):
         return e_s @ e_x.T / math.sqrt(e_s.shape[-1])  # (N, N)
 
 
+class RecurrentScore(_ScoreFunction):
+    """Time-resolved separable critic: F[i,j] = sum_t g_t(s_i) . h_t(x_j).
+
+    ``g`` and ``h`` are causal LSTMs with a linear read-out per time step (plus a
+    linear skip from the current input, as in the Gaussian RNNs used by DoE and
+    ML-PWS).  Their weights are shared across time, and the score is a sum of
+    per-step terms, mirroring log p(x|s) - log p(x) = sum_t [...].
+
+    Args:
+        channels_s, channels_x: variables per time step of s and x.
+        seq_len:    number of time steps.
+        hidden_dim: LSTM hidden state size.
+        num_layers: number of stacked LSTM layers.
+        embed_dim:  size of the per-step embedding.
+    """
+
+    def __init__(
+        self,
+        channels_s: int,
+        channels_x: int,
+        seq_len: int,
+        hidden_dim: int = 64,
+        num_layers: int = 2,
+        embed_dim: int = 32,
+    ):
+        super().__init__()
+        self.seq_len = seq_len
+        self.embed_dim = embed_dim
+        self.lstm_s = nn.LSTM(channels_s, hidden_dim, num_layers, batch_first=True)
+        self.lstm_x = nn.LSTM(channels_x, hidden_dim, num_layers, batch_first=True)
+        self.out_s = nn.Linear(hidden_dim, embed_dim)
+        self.out_x = nn.Linear(hidden_dim, embed_dim)
+        self.skip_s = nn.Linear(channels_s, embed_dim, bias=False)
+        self.skip_x = nn.Linear(channels_x, embed_dim, bias=False)
+        nn.init.zeros_(self.skip_s.weight)
+        nn.init.zeros_(self.skip_x.weight)
+
+    def _encode(self, flat, lstm, out, skip):
+        # (N, channels * T) -> (N, T, channels)
+        seq = flat.reshape(flat.shape[0], -1, self.seq_len).transpose(1, 2)
+        hidden, _ = lstm(seq)
+        return (out(hidden) + skip(seq)).flatten(1)  # (N, T * embed_dim)
+
+    def score_matrix(self, s: torch.Tensor, x: torch.Tensor) -> torch.Tensor:
+        e_s = self._encode(s, self.lstm_s, self.out_s, self.skip_s)
+        e_x = self._encode(x, self.lstm_x, self.out_x, self.skip_x)
+        return e_s @ e_x.T / math.sqrt(self.embed_dim)  # (N, N)
+
+
 class ConcatMLPScore(_ScoreFunction):
     """Concat MLP critic: F[i,j] = MLP(concat(s_i, x_j)).
 
@@ -560,6 +609,9 @@ class SMILEEstimator(_ContrastiveEstimatorBase):
         loss, mi_est = smile_matrix_loss(scores, self._clip)
         self.log("val_loss", loss, prog_bar=True)
         self.log("val_mi", mi_est, prog_bar=True)
+        # the objective the critic is actually trained on (see smile_matrix_loss);
+        # unlike the clipped estimate it can be used to select a checkpoint
+        self.log("val_js_loss", -js_fgan_lower_bound(scores))
 
     @torch.no_grad()
     def mutual_information(self, s: torch.Tensor, x: torch.Tensor) -> float:
