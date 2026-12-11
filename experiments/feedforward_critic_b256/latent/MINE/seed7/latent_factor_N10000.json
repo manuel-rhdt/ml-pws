@@ -1,0 +1,61 @@
+{
+  "input": "data/latent_factor_budget/seed7/latent_factor_N10000.h5",
+  "params": {
+    "estimators": [
+      "MINE"
+    ],
+    "hidden_size": 256,
+    "num_layers": 2,
+    "n_epochs": 5000,
+    "batch_size": 256,
+    "patience": 50,
+    "learning_rate": 0.001,
+    "grad_clip": 1.0,
+    "seed": 7,
+    "n_seeds": 1,
+    "smile_select": "estimate",
+    "smile_clip": 5.0,
+    "score_fn": "bilinear",
+    "embed_dim": 32
+  },
+  "mi": {
+    "MINE": {
+      "curves": [
+        [
+          0.0012519191950559616,
+          -0.5627028942108154,
+          -2.538456916809082,
+          -1.29696786403656,
+          -0.08307254314422607,
+          -16.291717529296875,
+          -13.656026840209961,
+          -13.513398170471191,
+          -658.8912963867188,
+          NaN
+        ]
+      ],
+      "best_val_mi": [
+        -0.08307254314422607
+      ],
+      "best_epoch": [
+        3
+      ],
+      "wall_seconds": [
+        11.845058310776949
+      ],
+      "cpu_seconds": [
+        44.223963204
+      ],
+      "n_threads": 4,
+      "host": "compute14.hollandia.amolf.nl",
+      "test_mi": [
+        1.0466790199279785
+      ]
+    }
+  },
+  "lightning_logs": {
+    "MINE": [
+      "experiments/feedforward_critic_b256/work/latent/MINE/seed7/latent_factor_N10000/logs/latent_factor_N10000/MINE/version_0"
+    ]
+  }
+}

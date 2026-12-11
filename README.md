@@ -137,25 +137,29 @@ recording the neuron indices, hyperparameters, and git commit of the run.
 ### Recurrent critic (SI figures)
 
 `reports/figures/si_recurrent_critic.*` compares the contrastive estimators with a recurrent
-(LSTM) critic against the feed-forward one; `si_smile_clip.*` evaluates the same SMILE models
+(LSTM) critic against the feed-forward one, both trained with batch size 256 and the same
+checkpoint rule (feed-forward results: `experiments/feedforward_critic_b256/`); `si_smile_clip.*` evaluates the same SMILE models
 at several clip values. Result files are in `experiments/recurrent_critic/` (and
 `experiments/budget/` for the latent-factor runs with train = val = test = N).
 
 ```bash
 make si-recurrent-figures                    # redraw both from the results in git
-make pull-data PULL='data/nonlinear_model data/latent_factor_budget experiments/recurrent_critic/checkpoints'
+make pull-data PULL='data/nonlinear_model data/latent_factor_budget experiments/recurrent_critic/checkpoints experiments/feedforward_critic_b256/checkpoints'
 make smile-clip-scores                       # re-evaluate the SMILE checkpoints at each tau
 PYTHONPATH=.:scripts python scripts/check_recurrent_checkpoints.py   # every checkpoint reproduces its recorded value
+PYTHONPATH=.:scripts python scripts/check_recurrent_checkpoints.py --critic feedforward
 ```
 
 Training one run, e.g. SMILE on 2000 latent-factor samples with seed 3:
 
 ```bash
 PYTHONPATH=. python scripts/recurrent_critic.py run latent latent_factor_N2000 SMILE 3
+PYTHONPATH=. python scripts/recurrent_critic.py run --critic feedforward latent latent_factor_N2000 SMILE 3
 ```
 
-The nonlinear runs and the latent-factor runs up to N = 1000 were trained on CPUs. The larger
-ones were trained on [Modal](https://modal.com) L40S GPUs with
+All feed-forward runs, the nonlinear runs and the latent-factor runs up to N = 1000 were
+trained on CPUs. The larger
+recurrent ones were trained on [Modal](https://modal.com) L40S GPUs with
 `modal run --detach scripts/modal_recurrent_critic.py --sizes 2000,5000,10000`
 (`--estimators` selects which). Both use torch 2.10.0; retraining gives statistically
 equivalent, not bit-identical, results. The datasets regenerate bit-identically with

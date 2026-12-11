@@ -1,13 +1,13 @@
-"""SI figure: contrastive estimators with the recurrent critic vs. the original critic.
+"""SI figure: contrastive estimators with a recurrent critic vs. a feed-forward critic.
 
     a  MI vs. alpha on the nonlinear model
     b  MI vs. beta on the nonlinear model
     c  MI vs. amount of training data on the latent-factor model
 
 Lines are medians over 10 seeds, bands 95% bootstrap confidence intervals of the median.
-Recurrent critic: experiments/recurrent_critic (batch 256; SMILE checkpoint selected on
-the Jensen-Shannon loss).  Original critic: the same runs as the main text (full batch;
-SMILE checkpoint selected on its estimate).
+Both critics are trained the same way (scripts/recurrent_critic.py: batch size 256, SMILE
+checkpoint selected on the Jensen-Shannon loss); only the architecture differs.  Runs whose
+training diverged (no finite estimate) count as the lowest value in the median.
 
 Run from the repository root:  python scripts/figure_si_recurrent_critic.py [--out-dir DIR]
 """
@@ -34,19 +34,19 @@ def load(path):
         return json.load(f)
 
 
-def recurrent(group, name, est):
+def critic_runs(root, group, name, est):
+    """Test MI (nats) of the 10 seeds; a diverged run is -1000, below everything plotted."""
     key = "test_mi_js_selected" if est == "SMILE" else "test_mi"
-    return [load(E / "recurrent_critic" / group / est / f"seed{k}" / name)["mi"][est][key][0] for k in range(10)]
+    v = [load(E / root / group / est / f"seed{k}" / name)["mi"][est][key][0] for k in range(10)]
+    return [x if np.isfinite(x) else -1000.0 for x in v]
 
 
-def original_nonlinear(name, est):
-    v = load(E / "seeds/nonlinear_model_contrastive" / name)["mi"][est]["test_mi"]
-    assert len(v) == 10
-    return v
+def recurrent(group, name, est):
+    return critic_runs("recurrent_critic", group, name, est)
 
 
-def original_latent(name, est):
-    return [load(E / "budget/latent_factor_contrastive" / f"seed{k}" / name)["mi"][est]["test_mi"][0] for k in range(10)]
+def feedforward(group, name, est):
+    return critic_runs("feedforward_critic_b256", group, name, est)
 
 
 def mlpws(folder, name):
@@ -84,7 +84,7 @@ def main():
         ax.plot(values, [truth(E / "nonlinear_model" / n) for n in names], color="black", linewidth=1.5, zorder=5)
         curve(ax, values, [mlpws("seeds/nonlinear_model", n) for n in names], MLPWS, "o")
         for est, (c, m) in EST.items():
-            curve(ax, values, [original_nonlinear(n, est) for n in names], c, m, dashed=True)
+            curve(ax, values, [feedforward("nonlinear", n, est) for n in names], c, m, dashed=True)
             curve(ax, values, [recurrent("nonlinear", n, est) for n in names], c, m)
         ax.axhline(np.log2(1000), **f1.CEILING_STYLE)
         ax.set_xlabel(xlabel)
@@ -96,7 +96,7 @@ def main():
     ax.plot(sizes, [truth(p) for p in ref], color="black", linewidth=1.5, zorder=5)
     curve(ax, sizes, [mlpws("budget/latent_factor_rank1", n) for n in names], MLPWS, "o")
     for est, (c, m) in EST.items():
-        curve(ax, sizes, [original_latent(n, est) for n in names], c, m, dashed=True)
+        curve(ax, sizes, [feedforward("latent", n, est) for n in names], c, m, dashed=True)
         curve(ax, sizes, [recurrent("latent", n, est) for n in names], c, m)
     ax.plot(sizes, np.log2(sizes), **f1.CEILING_STYLE)
     ax.set_xscale("log")
@@ -115,7 +115,7 @@ def main():
                key("ML-PWS", color=MLPWS, marker="o", linewidth=1.2)]
     handles += [key(e, color=c, marker=m, linewidth=1.2) for e, (c, m) in EST.items()]
     handles += [key("recurrent critic", color="0.35", linewidth=1.2),
-                key("original critic", color="0.35", linewidth=1.2, linestyle="--"),
+                key("feed-forward critic", color="0.35", linewidth=1.2, linestyle="--"),
                 key(r"ln $N$ ceiling", color="0.25", linestyle=":", linewidth=1.2)]
     fig.legend(handles=handles, loc="outside lower center", ncols=4, frameon=False)
 

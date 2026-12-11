@@ -294,6 +294,8 @@ experiments/budget/latent_factor_contrastive/%.json: data/latent_factor_budget/%
 # Result JSONs are in git; the checkpoints are in the data bucket
 # (make pull-data PULL=experiments/recurrent_critic/checkpoints).
 RECURRENT_CKPTS = experiments/recurrent_critic/checkpoints/*/*/*/*.ckpt
+# the feed-forward critic trained the same way, for the SI comparison
+FEEDFORWARD_CKPTS = experiments/feedforward_critic_b256/checkpoints/*/*/*/*.ckpt
 
 smile-clip-scores:
 	PYTHONPATH=.:scripts python scripts/evaluate_smile_clip.py
@@ -331,7 +333,7 @@ DATA_STUDY_RATES = data/data_study_rates.tar.xz
 DATA_DEPS_CMD = python scripts/dev/data_deps.py \
 	--static $(DATA_DEPS_STATIC) \
 	--generated $(NON_GIT_H5_FILES) $(NEURON_RATES) $(DATA_STUDY_RATES) \
-	--checkpoints "$(JOINT_CKPT)" "$(SINGLE_CKPT)" "$(RECURRENT_CKPTS)"
+	--checkpoints "$(JOINT_CKPT)" "$(SINGLE_CKPT)" "$(RECURRENT_CKPTS)" "$(FEEDFORWARD_CKPTS)"
 
 data-deps:
 	@$(DATA_DEPS_CMD)

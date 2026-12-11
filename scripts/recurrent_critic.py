@@ -15,6 +15,10 @@ finished run's result JSON and the checkpoint behind the reported number to
 
 The reported checkpoint is the one with the best validation value, except for SMILE,
 where it is the one with the lowest validation Jensen-Shannon loss.
+
+``--critic feedforward`` trains the feed-forward critic of the main text with the same
+batch size, patience and checkpoint rule, so that only the architecture differs.  Its
+files go to experiments/feedforward_critic_b256/.
 """
 import argparse
 import math
@@ -25,6 +29,8 @@ import sys
 from pathlib import Path
 
 OUT = Path("experiments/recurrent_critic")
+FEEDFORWARD_OUT = Path("experiments/feedforward_critic_b256")
+OUTPUTS = {"recurrent": OUT, "feedforward": FEEDFORWARD_OUT}
 BATCH = 256
 HIDDEN = {"nonlinear": 32, "latent": 64}
 ESTIMATORS = ["InfoNCE", "MINE", "SMILE"]
@@ -46,11 +52,17 @@ def patience(n: int) -> int:
     return max(50, math.ceil(800 / math.ceil(n / BATCH)))
 
 
-def train_command(model: str, dataset: str, estimator: str, seed: int, output: Path) -> list[str]:
+def critic_flags(critic: str, model: str) -> list[str]:
+    if critic == "feedforward":
+        return ["--score-fn", "bilinear", "--hidden-size", "256", "--num-layers", "2"]
+    return ["--score-fn", "lstm", "--hidden-size", str(HIDDEN[model]), "--num-layers", "2", "--embed-dim", "32"]
+
+
+def train_command(model: str, dataset: str, estimator: str, seed: int, output: Path,
+                  critic: str = "recurrent") -> list[str]:
     return [sys.executable, "scripts/estimate_contrastive_mi.py",
             "-i", str(data_path(model, dataset, seed)), "-o", str(output),
-            "--estimators", estimator, "--score-fn", "lstm",
-            "--hidden-size", str(HIDDEN[model]), "--num-layers", "2", "--embed-dim", "32",
+            "--estimators", estimator, *critic_flags(critic, model),
             "--batch-size", str(BATCH), "--n-epochs", "5000",
             "--patience", str(patience(n_train(model, dataset))),
             "--n-seeds", "1", "--seed", str(seed), "--smile-clip", "5"]
@@ -90,17 +102,20 @@ def main():
         p.add_argument("dataset")
         p.add_argument("estimator", choices=ESTIMATORS)
         p.add_argument("seed", type=int)
-    p_run.add_argument("--work-dir", type=Path, help="default: a directory under experiments/recurrent_critic/work")
+    p_run.add_argument("--work-dir", type=Path, help="default: a directory under <output directory>/work")
+    for p in (p_run, p_col):
+        p.add_argument("--critic", choices=OUTPUTS, default="recurrent")
     args = parser.parse_args()
     key = (args.model, args.dataset, args.estimator, args.seed)
+    out = OUTPUTS[args.critic]
 
     if args.command == "run":
-        run_dir = args.work_dir or OUT / "work" / args.model / args.estimator / f"seed{args.seed}" / args.dataset
+        run_dir = args.work_dir or out / "work" / args.model / args.estimator / f"seed{args.seed}" / args.dataset
         run_dir.mkdir(parents=True, exist_ok=True)
-        subprocess.run(train_command(*key, run_dir / f"{args.dataset}.json"), check=True)
+        subprocess.run(train_command(*key, run_dir / f"{args.dataset}.json", critic=args.critic), check=True)
     else:
         run_dir = args.run_dir
-    collect(run_dir, *key)
+    collect(run_dir, *key, out=out)
 
 
 if __name__ == "__main__":

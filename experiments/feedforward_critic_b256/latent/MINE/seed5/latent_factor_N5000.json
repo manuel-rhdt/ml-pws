@@ -1,0 +1,75 @@
+{
+  "input": "data/latent_factor_budget/seed5/latent_factor_N5000.h5",
+  "params": {
+    "estimators": [
+      "MINE"
+    ],
+    "hidden_size": 256,
+    "num_layers": 2,
+    "n_epochs": 5000,
+    "batch_size": 256,
+    "patience": 50,
+    "learning_rate": 0.001,
+    "grad_clip": 1.0,
+    "seed": 5,
+    "n_seeds": 1,
+    "smile_select": "estimate",
+    "smile_clip": 5.0,
+    "score_fn": "bilinear",
+    "embed_dim": 32
+  },
+  "mi": {
+    "MINE": {
+      "curves": [
+        [
+          0.020276758819818497,
+          0.12805058062076569,
+          0.015058279037475586,
+          0.15521663427352905,
+          -0.8172165155410767,
+          0.7143869400024414,
+          -4.426581859588623,
+          -5.9985270500183105,
+          -9.679327964782715,
+          -21.144695281982422,
+          -1.9599639177322388,
+          -12.998001098632812,
+          -4.032568454742432,
+          -1.7505561113357544,
+          -49.377628326416016,
+          -9.874013900756836,
+          -22.363380432128906,
+          -6.0292181968688965,
+          -3.6870715618133545,
+          -11.212074279785156,
+          -7.2589616775512695,
+          -23.268482208251953,
+          -40.757476806640625,
+          NaN
+        ]
+      ],
+      "best_val_mi": [
+        0.7143869400024414
+      ],
+      "best_epoch": [
+        4
+      ],
+      "wall_seconds": [
+        7.746016665128991
+      ],
+      "cpu_seconds": [
+        27.209015240000003
+      ],
+      "n_threads": 4,
+      "host": "compute1.hollandia.amolf.nl",
+      "test_mi": [
+        0.8119559288024902
+      ]
+    }
+  },
+  "lightning_logs": {
+    "MINE": [
+      "experiments/feedforward_critic_b256/work/latent/MINE/seed5/latent_factor_N5000/logs/latent_factor_N5000/MINE/version_0"
+    ]
+  }
+}
