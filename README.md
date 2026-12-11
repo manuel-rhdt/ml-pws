@@ -1,6 +1,7 @@
 # ML-PWS: Machine Learning Path Weight Sampling
 
 [![arXiv](https://img.shields.io/badge/arXiv-2508.16509-black)](https://arxiv.org/abs/2508.16509)
+[![tests](https://github.com/manuel-rhdt/ml-pws/actions/workflows/tests.yml/badge.svg)](https://github.com/manuel-rhdt/ml-pws/actions/workflows/tests.yml)
 
 Code and results accompanying **[ML-PWS: Estimating the Mutual Information Between
 Experimental Time Series Using Neural Networks](https://arxiv.org/abs/2508.16509)**
