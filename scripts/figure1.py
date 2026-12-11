@@ -192,12 +192,12 @@ def _load_nonlinear_sweep(experiments_dir: Path, missing: list[Path], param: str
     return df, df_contrastive
 
 
-# Upper bound of the InfoNCE estimate, ln N for N candidate pairs per comparison,
+# Upper bound of the InfoNCE estimate, log2 N (bits) for N candidate pairs per comparison,
 # drawn in panels (b, c).  The plotted values are evaluated on the whole held-out test
 # split at once, so N is its size (--n-test of the dataset generators), not the
 # training batch size.
 CONTRASTIVE_EVAL_N = 1000
-CEILING_STYLE = dict(color="0.25", linestyle=":", linewidth=1.2, label="ln $N$ ceiling")
+CEILING_STYLE = dict(color="0.25", linestyle=":", linewidth=1.2, label="$\\log_2 N$ ceiling")
 
 
 def load_alpha_data(experiments_dir: Path, missing: list[Path]):
