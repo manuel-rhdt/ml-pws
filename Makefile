@@ -253,6 +253,55 @@ experiments/mixed_factor/M8192/%.json: experiments/mixed_factor/%.json
 
 multi-factor-pilot: $(foreach r,$(MULTI_FACTOR_PILOT_RANKS),experiments/multi_factor_pilot/rank$(r).json)
 
+# --- Latent factor, training-data budget (Figure 1d and the SI critic figures) ---
+# train = val = test = N, with an independent dataset for each of the 10 training seeds
+# (generator seed 100 + 10*k).
+LATENT_BUDGET_N := 20 50 100 200 500 1000 2000 5000 10000
+BUDGET_SEEDS := 0 1 2 3 4 5 6 7 8 9
+
+define latent_budget_rule
+data/latent_factor_budget/seed$(1)/latent_factor_N$(2).h5:
+	python scripts/generate_latent_factor_dataset.py -o $$@ \
+		--n-train $(2) --n-val $(2) --n-test $(2) --seq-len 100 --seed $$$$((100 + 10 * $(1)))
+endef
+$(foreach k,$(BUDGET_SEEDS),$(foreach n,$(LATENT_BUDGET_N),$(eval $(call latent_budget_rule,$(k),$(n)))))
+
+LATENT_BUDGET_H5_FILES := $(foreach k,$(BUDGET_SEEDS),$(foreach n,$(LATENT_BUDGET_N),data/latent_factor_budget/seed$(k)/latent_factor_N$(n).h5))
+
+latent-budget-data: $(LATENT_BUDGET_H5_FILES)
+
+# DoE and ML-PWS (rank 1 and mean-field) and the contrastive estimators with the
+# feed-forward critic.  The stem is seed<k>/latent_factor_N<n>.
+budget_seed = $(patsubst seed%/,%,$(dir $*))
+
+experiments/budget/latent_factor_rank1/%.json: data/latent_factor_budget/%.h5
+	mkdir -p $(@D)
+	python scripts/estimate_mi.py -i $< -o $@ --seed $(budget_seed) --estimators DoE ML-PWS \
+		--hidden-size 64 --num-layers 2 --n-epochs 400 --pws-particles 1024 --rank 1
+
+experiments/budget/latent_factor_rank0/%.json: data/latent_factor_budget/%.h5
+	mkdir -p $(@D)
+	python scripts/estimate_mi.py -i $< -o $@ --seed $(budget_seed) --estimators DoE ML-PWS \
+		--hidden-size 64 --num-layers 2 --n-epochs 400 --pws-particles 1024 --rank 0
+
+experiments/budget/latent_factor_contrastive/%.json: data/latent_factor_budget/%.h5
+	mkdir -p $(@D)
+	python scripts/estimate_contrastive_mi.py -i $< -o $@ --seed $(budget_seed) --n-seeds 1 \
+		--score-fn bilinear --batch-size 0 --n-epochs 5000 --patience 800 --smile-clip 5
+
+# --- Recurrent critic (SI) ---
+# Training: scripts/recurrent_critic.py (one run), scripts/modal_recurrent_critic.py (GPU).
+# Result JSONs are in git; the checkpoints are in the data bucket
+# (make pull-data PULL=experiments/recurrent_critic/checkpoints).
+RECURRENT_CKPTS = experiments/recurrent_critic/checkpoints/*/*/*/*.ckpt
+
+smile-clip-scores:
+	PYTHONPATH=.:scripts python scripts/evaluate_smile_clip.py
+
+si-recurrent-figures:
+	python scripts/figure_si_recurrent_critic.py
+	python scripts/figure_si_smile_clip.py
+
 # --- Data files the targets use ---
 # `make data-deps` lists every data file used, tracked or not, with its git status and
 # whether it is on disk; `make non-git-deps` shows only those git does not track: the
@@ -262,6 +311,7 @@ multi-factor-pilot: $(foreach r,$(MULTI_FACTOR_PILOT_RANKS),experiments/multi_fa
 # datasets here.
 DATA_DEPS_STATIC = data/barmovie0113extended.data models.duckdb
 NON_GIT_H5_FILES = $(NONLINEAR_H5_FILES) \
+	$(LATENT_BUDGET_H5_FILES) \
 	$(foreach in,$(INPUT_SCALES),data/echo_state_network/esn_sr1.0_in$(in)_T20.h5) \
 	$(LATENT_FACTOR_H5_FILES) \
 	$(foreach n,1000 2000 5000,data/multi_factor/multi_factor_d20_k3_N$(n).h5) \
@@ -281,7 +331,7 @@ DATA_STUDY_RATES = data/data_study_rates.tar.xz
 DATA_DEPS_CMD = python scripts/dev/data_deps.py \
 	--static $(DATA_DEPS_STATIC) \
 	--generated $(NON_GIT_H5_FILES) $(NEURON_RATES) $(DATA_STUDY_RATES) \
-	--checkpoints "$(JOINT_CKPT)" "$(SINGLE_CKPT)"
+	--checkpoints "$(JOINT_CKPT)" "$(SINGLE_CKPT)" "$(RECURRENT_CKPTS)"
 
 data-deps:
 	@$(DATA_DEPS_CMD)

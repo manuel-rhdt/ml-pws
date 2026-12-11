@@ -134,6 +134,33 @@ recording the neuron indices, hyperparameters, and git commit of the run.
 
 ---
 
+### Recurrent critic (SI figures)
+
+`reports/figures/si_recurrent_critic.*` compares the contrastive estimators with a recurrent
+(LSTM) critic against the feed-forward one; `si_smile_clip.*` evaluates the same SMILE models
+at several clip values. Result files are in `experiments/recurrent_critic/` (and
+`experiments/budget/` for the latent-factor runs with train = val = test = N).
+
+```bash
+make si-recurrent-figures                    # redraw both from the results in git
+make pull-data PULL='data/nonlinear_model data/latent_factor_budget experiments/recurrent_critic/checkpoints'
+make smile-clip-scores                       # re-evaluate the SMILE checkpoints at each tau
+PYTHONPATH=.:scripts python scripts/check_recurrent_checkpoints.py   # every checkpoint reproduces its recorded value
+```
+
+Training one run, e.g. SMILE on 2000 latent-factor samples with seed 3:
+
+```bash
+PYTHONPATH=. python scripts/recurrent_critic.py run latent latent_factor_N2000 SMILE 3
+```
+
+The nonlinear runs and the latent-factor runs up to N = 1000 were trained on CPUs. The larger
+ones were trained on [Modal](https://modal.com) L40S GPUs with
+`modal run --detach scripts/modal_recurrent_critic.py --sizes 2000,5000,10000`
+(`--estimators` selects which). Both use torch 2.10.0; retraining gives statistically
+equivalent, not bit-identical, results. The datasets regenerate bit-identically with
+`make latent-budget-data`.
+
 ## Data
 
 `data/barmovie0113extended.data` (9.5 MB, MATLAB format) holds recordings from
