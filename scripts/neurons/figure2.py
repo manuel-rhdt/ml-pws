@@ -24,9 +24,9 @@ Usage:
     python scripts/neurons/figure2.py \\
         [--db models.duckdb] \\
         [--data data/barmovie0113extended.data] \\
-        [--cc-grid-dir experiments/neurons/joint_neurons/version_0/channel_capacity_grid] \\
+        [--cc-grid-dir experiments/neurons/joint_neurons/version_22/channel_capacity_grid] \\
         [--cc-sweep experiments/neurons/joint_neurons/version_22/pws_generative_convergence_grid_optimum.json] \\
-        [--pws-convergence experiments/neurons/joint_neurons/version_0/pws_convergence.json] \\
+        [--pws-convergence experiments/neurons/joint_neurons/version_22/pws_convergence.json] \\
         [--out reports/figures/figure2.png]
 """
 
@@ -45,7 +45,14 @@ import scipy.integrate
 import scipy.io
 import scipy.signal
 
-from pws_convergence_figure import load_results as load_pws_convergence, NATS_TO_BITS
+from pws_convergence_figure import load_results as load_pws_convergence
+
+from ml_pws.mutual_information.rates import (
+    NATS_TO_BITS,
+    extrapolate_1_over_M,
+    rate_at_duration,
+    slope_rate,
+)
 
 
 def setup_plot_style():
@@ -134,26 +141,36 @@ def sho_power_spectrum(
 
 
 def info_rate(t: np.ndarray, mi: np.ndarray, t_start: float = 0.5) -> float:
+    """Deprecated: secant slope of MI between t_start and the end.
+
+    Kept for callers outside this module; the headline estimator is
+    ``ml_pws.mutual_information.rates.rate_at_duration`` (I(T)/T).
+    """
     i1 = np.searchsorted(t, t_start)
     return float((mi[-1] - mi[i1]) / (t[-1] - t[i1]))
 
 
-def capacity_extrapolated_rate(sweep_path: Path, t_start: float = 0.5) -> float:
+def capacity_extrapolated_rate(sweep_path: Path, T: float = 1.0) -> float:
     """1/M -> 0 extrapolated channel-capacity rate (bits/s) at the grid optimum.
 
     The grid search ranks stimuli with a single number of SMC trajectories M, whose estimate is biased
     upward at finite M (the best of many noisy grid points is biased further). The sweep
     (`make channel-capacity-optimum-sweep`) re-evaluates the optimum on shared trials at
     several M; MI(t) is extrapolated linearly in 1/M at every t, and the rate is read off
-    the extrapolated trajectory exactly as for every other rate in this figure.
+    the extrapolated trajectory exactly as for every other rate in this figure: I_ext(T)/T
+    at the duration T the sweep was run to.
+
+    The capacity sweep runs to T = 1 s (``--T 100``), not 4 s; the rate curve is flat
+    from T = 0.5 s on (36.73 bit/s at 0.5 s vs 36.73 at 1 s), so the horizon does not
+    affect the comparison with the T = 4 s recorded bars.
     """
     data = json.loads(sweep_path.read_text())
     m_values = np.asarray(data["M_values"], dtype=float)
     res = data["results"]
     t = np.asarray(res[str(int(m_values[0]))]["t"])
     mi = np.stack([np.asarray(res[str(int(m))]["mutual_information"]) for m in m_values])
-    _, mi_inf = np.polyfit(1.0 / m_values, mi, 1)   # intercept per time point, nats
-    return info_rate(t, mi_inf * NATS_TO_BITS, t_start)
+    mi_inf, _ = extrapolate_1_over_M(m_values, mi, to_bits=True)
+    return rate_at_duration(t, mi_inf, T)
 
 
 def pws_information_curve(
@@ -167,12 +184,9 @@ def pws_information_curve(
     is the finite-M estimate.
     """
     m_values, _N, t, mi_mean, _mi_std = load_pws_convergence(convergence_path)
-    m_values = m_values[m_counts]
-    mi_mean_bits = mi_mean[m_counts] * NATS_TO_BITS
-    if len(m_values) == 1:
-        mi_curve = mi_mean_bits[0]
-    else:
-        _, mi_curve = np.polyfit(1.0 / m_values, mi_mean_bits, 1)
+    mi_curve, _ = extrapolate_1_over_M(
+        m_values[m_counts], mi_mean[m_counts], to_bits=True,
+    )
     return t, mi_curve
 
 
@@ -182,10 +196,11 @@ def pws_duration_rate(
     """Information rate in bits/s as the information divided by the duration, I(T)/T.
 
     Headline rate of Fig. 2(c): the extrapolated estimate (all M values) at T = 4 s.
+    The same ratio estimator defines the capacity marker (see
+    ``capacity_extrapolated_rate``); ``pws_slope_rate`` is the consistency check.
     """
     t, mi_curve = pws_information_curve(convergence_path, m_counts)
-    i = int(np.argmin(np.abs(t - T)))
-    return float(mi_curve[i] / t[i])
+    return rate_at_duration(t, mi_curve, T)
 
 
 def pws_slope_rate(
@@ -197,9 +212,7 @@ def pws_slope_rate(
     Consistency check for pws_duration_rate; it does not constrain the offset of I(t).
     """
     t, mi_curve = pws_information_curve(convergence_path, m_counts)
-    mask = (t > 1e-9) & (t >= t_min - 1e-9) & (t <= t_max + 1e-9)
-    rate, _ = np.polyfit(t[mask], mi_curve[mask], 1)
-    return float(rate)
+    return slope_rate(t, mi_curve, t_min=t_min, t_max=t_max)
 
 
 def pws_standard_error_curve(convergence_path: Path) -> tuple[np.ndarray, np.ndarray]:
@@ -584,9 +597,10 @@ def main():
     parser.add_argument("--db",     default="models.duckdb")
     parser.add_argument("--data",   default="data/barmovie0113extended.data")
     parser.add_argument(
-        "--cc-grid-dir", default="experiments/neurons/joint_neurons/version_0/channel_capacity_grid",
+        "--cc-grid-dir", default="experiments/neurons/joint_neurons/version_22/channel_capacity_grid",
         help="Directory of zeta_*_f0_*.json channel-capacity grid results "
-             "(see channel_capacity_grid_figure.py)",
+             "(see channel_capacity_grid_figure.py); defaults to CC_VERSION=22, "
+             "the joint run whose pws_convergence.json the figure plots",
     )
     parser.add_argument(
         "--cc-sweep", default="experiments/neurons/joint_neurons/version_22/pws_generative_convergence_grid_optimum.json",
@@ -594,9 +608,9 @@ def main():
              "marker is its 1/M -> 0 extrapolated rate",
     )
     parser.add_argument(
-        "--pws-convergence", default="experiments/neurons/joint_neurons/version_0/pws_convergence.json",
+        "--pws-convergence", default="experiments/neurons/joint_neurons/version_22/pws_convergence.json",
         help="pws_convergence.json for the joint model's 1/M -> 0 extrapolated lower bound "
-             "(see pws_convergence_figure.py)",
+             "(see pws_convergence_figure.py); must match --cc-grid-dir's version",
     )
     parser.add_argument(
         "--joint-version", type=int, default=0,

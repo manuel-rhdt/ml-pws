@@ -12,6 +12,14 @@ from .contrastive_mi import (
     InfoNCEEstimator,
 )
 from .doe import DoeEstimator
+from .rates import (
+    NATS_TO_BITS,
+    extrapolate_1_over_M,
+    rate,
+    rate_at_duration,
+    rate_curve,
+    slope_rate,
+)
 
 __all__ = [
     "StimulusModel",
@@ -32,4 +40,10 @@ __all__ = [
     "SMILEEstimator",
     "InfoNCEEstimator",
     "DoeEstimator",
+    "NATS_TO_BITS",
+    "extrapolate_1_over_M",
+    "rate",
+    "rate_at_duration",
+    "rate_curve",
+    "slope_rate",
 ]

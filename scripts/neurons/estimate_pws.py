@@ -57,6 +57,7 @@ def get_device():
 from ml_pws.models.neuron_models import SpikeModel, StochasticHarmonicOscillator
 from ml_pws.models.arma_stimulus import SpectralARStimulus
 from ml_pws.mutual_information import pws_estimate, PoissonLikelihood
+from ml_pws.mutual_information.rates import NATS_TO_BITS
 from ml_pws.data.neuron_dataset import (
     load_train_val_datasets,
     collate_time_series,
@@ -597,6 +598,8 @@ def process_model_generative_convergence(
             "optimal_stimulus": opt,
             "capacity_extrapolated": float(intercept),
             "capacity_extrapolated_std": float(np.median(sem_final)),
+            "capacity_extrapolated_units": "nats",
+            "capacity_extrapolated_rate_bits_per_s": float(intercept * NATS_TO_BITS / scored_t[-1]),
             "results": {str(M): merged[M] for M in m_sorted},
         }
         output_path.parent.mkdir(parents=True, exist_ok=True)

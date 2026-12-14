@@ -28,20 +28,19 @@ import matplotlib.ticker as ticker
 # marker pinned to it.  That prior is the SHO  ẍ + (1/τ)ẋ + ω₀²x = ε, which is the
 # ẍ + 2ζω₀ẋ + ω₀²x form parameterized by the grid with ζ = 1/(2τω₀), f₀ = ω₀/2π.
 from ml_pws.models.neuron_models import OMEGA_0, TAU  # noqa: E402
+from ml_pws.mutual_information.rates import NATS_TO_BITS, rate_at_duration  # noqa: E402
 
 EXP_F0_HZ = OMEGA_0 / (2 * math.pi)
 EXP_ZETA  = 1.0 / (2 * TAU * OMEGA_0)
 
 
-def info_rate(t: np.ndarray, mi: np.ndarray, t_start: float = 0.5) -> float:
-    """Information rate in bit/s (same estimator as figure2.py).
+def info_rate(t: np.ndarray, mi: np.ndarray) -> float:
+    """Information rate in bit/s: I(T)/T at the end of the recorded grid.
 
-    Slope of the MI curve between ``t_start`` and the end of the trajectory,
-    which discards the warmup transient.  ``mi`` is in nats, as serialized by
-    estimate_pws.py.
+    ``mi`` is in nats, as serialized by estimate_pws.py -- the same ratio
+    estimator as figure2.py, via the shared ``rates`` module.
     """
-    i1 = np.searchsorted(t, t_start)
-    return float((mi[-1] - mi[i1]) / (t[-1] - t[i1]) / math.log(2))
+    return rate_at_duration(t, np.asarray(mi) * NATS_TO_BITS, float(np.asarray(t)[-1]))
 
 
 def load_grid(grid_dir: Path):
