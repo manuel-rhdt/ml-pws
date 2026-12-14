@@ -141,7 +141,7 @@ def info_rate(t: np.ndarray, mi: np.ndarray, t_start: float = 0.5) -> float:
 def capacity_extrapolated_rate(sweep_path: Path, t_start: float = 0.5) -> float:
     """1/M -> 0 extrapolated channel-capacity rate (bits/s) at the grid optimum.
 
-    The grid search ranks stimuli with a single particle number, whose estimate is biased
+    The grid search ranks stimuli with a single number of SMC trajectories M, whose estimate is biased
     upward at finite M (the best of many noisy grid points is biased further). The sweep
     (`make channel-capacity-optimum-sweep`) re-evaluates the optimum on shared trials at
     several M; MI(t) is extrapolated linearly in 1/M at every t, and the rate is read off
@@ -158,12 +158,17 @@ def capacity_extrapolated_rate(sweep_path: Path, t_start: float = 0.5) -> float:
 
 def pws_information_curve(
     convergence_path: Path,
-    particle_counts: slice = slice(None),
+    m_counts: slice = slice(None),
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Return duration and cumulative information in bits for the selected particle counts."""
+    """Return duration and cumulative information in bits for the selected M values.
+
+    With several M values, the information is extrapolated linearly in 1/M to 1/M = 0 at
+    every duration (the intercept, giving the extrapolated estimate); with one M value it
+    is the finite-M estimate.
+    """
     m_values, _N, t, mi_mean, _mi_std = load_pws_convergence(convergence_path)
-    m_values = m_values[particle_counts]
-    mi_mean_bits = mi_mean[particle_counts] * NATS_TO_BITS
+    m_values = m_values[m_counts]
+    mi_mean_bits = mi_mean[m_counts] * NATS_TO_BITS
     if len(m_values) == 1:
         mi_curve = mi_mean_bits[0]
     else:
@@ -171,47 +176,70 @@ def pws_information_curve(
     return t, mi_curve
 
 
-def pws_lower_bound_rate(
-    convergence_path: Path, t_min: float = 0.0, t_max: float = 4.0,
-    particle_counts: slice = slice(None),
+def pws_duration_rate(
+    convergence_path: Path, T: float = 4.0, m_counts: slice = slice(None),
 ) -> float:
-    """Fit the information rate in bits/s, extrapolating if multiple counts are selected."""
-    t, mi_curve = pws_information_curve(convergence_path, particle_counts)
+    """Information rate in bits/s as the information divided by the duration, I(T)/T.
+
+    Headline rate of Fig. 2(c): the extrapolated estimate (all M values) at T = 4 s.
+    """
+    t, mi_curve = pws_information_curve(convergence_path, m_counts)
+    i = int(np.argmin(np.abs(t - T)))
+    return float(mi_curve[i] / t[i])
+
+
+def pws_slope_rate(
+    convergence_path: Path, t_min: float = 0.0, t_max: float = 4.0,
+    m_counts: slice = slice(None),
+) -> float:
+    """Slope (bits/s) of a linear fit of I(t) over t_min <= t <= t_max.
+
+    Consistency check for pws_duration_rate; it does not constrain the offset of I(t).
+    """
+    t, mi_curve = pws_information_curve(convergence_path, m_counts)
     mask = (t > 1e-9) & (t >= t_min - 1e-9) & (t <= t_max + 1e-9)
     rate, _ = np.polyfit(t[mask], mi_curve[mask], 1)
     return float(rate)
 
 
-def single_neuron_rates(
-    neurons: list[int], singles_dir: Path, t_min: float = 0.0, t_max: float = 4.0,
-    particle_counts: slice = slice(None),
-) -> list[float]:
-    """1/M -> 0 extrapolated lower-bound rate (bits/s) for each single-neuron model.
+def pws_standard_error_curve(convergence_path: Path) -> tuple[np.ndarray, np.ndarray]:
+    """Standard error (bits) of the mean information over the N output trajectories.
 
-    Reads each neuron's own pws_convergence.json (produced by
-    `make pbs-neurons-pws-convergence-singles`), rather than the single-M estimate in
-    pws_timeseries, so singles and the joint model are debiased the same way and are
-    directly comparable.
+    Std over trajectories at the largest M divided by sqrt(N). It assumes independent
+    trajectories and describes one trained model only.
     """
-    rates = []
-    for neuron in neurons:
-        path = singles_dir / f"neuron_{neuron}" / "version_0" / "pws_convergence.json"
-        rates.append(pws_lower_bound_rate(path, t_min, t_max, particle_counts))
-    return rates
+    _m_values, N, t, _mi_mean, mi_std = load_pws_convergence(convergence_path)
+    return t, mi_std[-1] * NATS_TO_BITS / np.sqrt(N)
+
+
+def single_neuron_rates(
+    neurons: list[int], singles_dir: Path, rate=pws_duration_rate, **kwargs,
+) -> list[float]:
+    """Extrapolated rate (bits/s) for each single-neuron model.
+
+    Each model's own pws_convergence.json (written by pbs-neurons-pws-convergence-singles)
+    is read with ``rate`` (default: extrapolated I(T)/T at T = 4 s); the sum over neurons
+    is the right-hand blue bar of Fig. 2(c).
+    """
+    return [
+        rate(singles_dir / f"neuron_{n}" / "version_0" / "pws_convergence.json", **kwargs)
+        for n in neurons
+    ]
 
 
 SENSITIVITY_COUNTS = (5, 4, 3)
-SENSITIVITY_WINDOWS = ((0.0, 1.5), (0.0, 2.0), (0.0, 3.0), (0.0, 4.0), (0.5, 4.0), (1.0, 4.0))
+SENSITIVITY_DURATIONS = (1.5, 2.0, 3.0)
+SENSITIVITY_SLOPE_WINDOWS = ((0.0, 4.0), (0.5, 4.0), (1.0, 4.0))
 
 
-def sensitivity_particle_grids(joint_path: Path, single_neurons: list[int], singles_dir: Path):
+def sensitivity_m_grids(joint_path: Path, single_neurons: list[int], singles_dir: Path):
     joint_counts = tuple(json.loads(joint_path.read_text())["M_values"])
     single_grids = set()
     for neuron in single_neurons:
         path = singles_dir / f"neuron_{neuron}" / "version_0" / "pws_convergence.json"
         single_grids.add(tuple(json.loads(path.read_text())["M_values"]))
     if len(single_grids) != 1:
-        raise ValueError("The sensitivity analysis requires the same particle counts for all single neurons")
+        raise ValueError("The sensitivity analysis requires the same M values for all single neurons")
     (single_counts,) = single_grids
     return joint_counts, single_counts
 
@@ -219,55 +247,66 @@ def sensitivity_particle_grids(joint_path: Path, single_neurons: list[int], sing
 def write_sensitivity_table(
     out: Path, joint_path: Path, single_neurons: list[int], singles_dir: Path
 ) -> None:
-    joint_counts, single_counts = sensitivity_particle_grids(joint_path, single_neurons, singles_dir)
+    joint_counts, single_counts = sensitivity_m_grids(joint_path, single_neurons, singles_dir)
+    _, se_curve = pws_standard_error_curve(joint_path)
+    t_grid, _ = pws_information_curve(joint_path)
+    se_rate = se_curve[-1] / t_grid[-1]
 
+    est = r"\hat{I}^{\mathrm{ext}}_N"
+    fin = r"\hat{I}_{N,M}"
+    # (estimate, window, kind, kwargs); kind "T" is I(T)/T, kind "slope" a linear fit of I(t).
     rows = [
-        ("Finite $M$", 0.0, 4.0, slice(1)),
-        ("Finite $M$", 0.0, 4.0, slice(-1, None)),
-        ("Fig.~2(c) reference", 0.0, 4.0, slice(None)),
+        (f"${fin}(T)/T$", "$T=4$", "T", dict(T=4.0, m_counts=slice(1))),
+        (f"${fin}(T)/T$", "$T=4$", "T", dict(T=4.0, m_counts=slice(-1, None))),
+        (f"${est}(T)/T$ (Fig.~2(c))", "$T=4$", "T", dict(T=4.0)),
     ]
     rows.extend(
-        (f"Largest {count} counts", 0.0, 4.0, slice(-count, None))
-        for count in SENSITIVITY_COUNTS
+        (f"${est}(T)/T$, largest {c} $M$", "$T=4$", "T", dict(T=4.0, m_counts=slice(-c, None)))
+        for c in SENSITIVITY_COUNTS
     )
     rows.extend(
-        ("All counts", start, stop, slice(None))
-        for start, stop in SENSITIVITY_WINDOWS if (start, stop) != (0.0, 4.0)
+        (f"${est}(T)/T$", f"$T={T:g}$", "T", dict(T=T)) for T in SENSITIVITY_DURATIONS
     )
+    for a, b in SENSITIVITY_SLOPE_WINDOWS:
+        lower = "<" if a == 0 else r"\le"
+        rows.append(
+            ("Slope of $" + est + "(t)$", f"${a:g}{lower} t\\le {b:g}$", "slope", dict(t_min=a, t_max=b))
+        )
 
     joint_grid = ", ".join(map(str, joint_counts))
     single_grid = ", ".join(map(str, single_counts))
     lines = [
         r"\begin{table*}[t]",
         r"\centering",
-        r"\caption{Sensitivity of the recorded-response information rates in Fig.~2(c).",
-        f"The full particle-count grids are $M \\in \\{{{joint_grid}\\}}$ for the joint model",
-        f"and $M \\in \\{{{single_grid}\\}}$ for each of the {len(single_neurons)} single-neuron models.",
-        r"Ranges in the $M$ columns select the listed grid points between the endpoints, inclusive.",
-        r"Rows with multiple counts use a linear extrapolation to $1/M=0$ at each time point.",
-        r"All rates are slopes of linear fits over the indicated time windows.",
-        r"The single-neuron rates are fitted separately and then summed.",
-        r"Variation across rows measures sensitivity to fit choices. Entries are point estimates.}",
+        r"\caption{Sensitivity of the recorded-response information rates in Fig.~2(c) to the "
+        r"number of SMC trajectories $M$ and to the duration.",
+        f"The $M$ values are $\\{{{joint_grid}\\}}$ for the joint model",
+        f"and $\\{{{single_grid}\\}}$ for each of the {len(single_neurons)} single-neuron models.",
+        r"A range in the $M$ columns uses the listed values between its endpoints; several values "
+        r"are extrapolated linearly in $1/M$ at each duration.",
+        r"The single-neuron rates are computed separately and then summed. Durations $T$ and "
+        r"windows $t$ are in s; the single-neuron sweeps end at 3.99 s, so $T=4$ is evaluated at 3.99 s for them.",
+        f"The standard error of the joint rate at $T=4$ over the $N$ output trajectories is "
+        f"{se_rate:.2f} bits/s (it assumes independent trajectories and one trained model).}}",
         r"\label{tab:figure2-sensitivity}",
         r"\begin{tabular}{lcccrr}",
         r"\toprule",
-        r" & & \multicolumn{2}{c}{Particle count $M$} & \multicolumn{2}{c}{Rate (bits/s)} \\",
+        r" & & \multicolumn{2}{c}{$M$ values} & \multicolumn{2}{c}{Rate (bits/s)} \\",
         r"\cmidrule(lr){3-4}\cmidrule(lr){5-6}",
-        r"Fit & Time window (s) & Joint & Single neuron & Joint & Sum of singles \\",
+        r"Estimate & Duration & Joint & Single neuron & Joint & Sum of singles \\",
         r"\midrule",
     ]
-    for label, t_min, t_max, particle_counts in rows:
-        joint = pws_lower_bound_rate(joint_path, t_min, t_max, particle_counts)
-        singles = single_neuron_rates(single_neurons, singles_dir, t_min, t_max, particle_counts)
-        count_labels = []
+    for label, window, kind, kw in rows:
+        rate = pws_duration_rate if kind == "T" else pws_slope_rate
+        joint = rate(joint_path, **kw)
+        singles = single_neuron_rates(single_neurons, singles_dir, rate=rate, **kw)
+        counts_text = []
         for grid in (joint_counts, single_counts):
-            counts = grid[particle_counts]
-            count_labels.append(str(counts[0]) if len(counts) == 1 else f"{counts[0]}--{counts[-1]}")
-        lower = "<" if t_min == 0 else r"\le"
-        window = f"${t_min:g}{lower} t\\le {t_max:g}$"
+            counts = grid[kw.get("m_counts", slice(None))]
+            counts_text.append(str(counts[0]) if len(counts) == 1 else f"{counts[0]}--{counts[-1]}")
         lines.append(
-            f"{label} & {window} & {count_labels[0]} & {count_labels[1]} & "
-            f"{joint:.3f} & {sum(singles):.3f} " + r"\\"
+            f"{label} & {window} & {counts_text[0]} & {counts_text[1]} & "
+            f"{joint:.2f} & {sum(singles):.2f} " + r"\\"
         )
 
     lines.extend([r"\bottomrule", r"\end{tabular}", r"\end{table*}"])
@@ -280,21 +319,18 @@ def plot_sensitivity(
 ) -> None:
     import rhdt_mpl
 
-    grids = sensitivity_particle_grids(joint_path, single_neurons, singles_dir)
+    grids = sensitivity_m_grids(joint_path, single_neurons, singles_dir)
 
-    def joint_rate(t_min, t_max, counts):
-        return pws_lower_bound_rate(joint_path, t_min, t_max, counts)
+    def joint_rate(m_counts):
+        return pws_duration_rate(joint_path, 4.0, m_counts)
 
-    def sum_rate(t_min, t_max, counts):
-        return sum(single_neuron_rates(single_neurons, singles_dir, t_min, t_max, counts))
+    def sum_rate(m_counts):
+        return sum(single_neuron_rates(single_neurons, singles_dir, T=4.0, m_counts=m_counts))
 
     estimators = (joint_rate, sum_rate)
-
-    def rates(t_min=0.0, t_max=4.0, counts=slice(None)):
-        return [estimate(t_min, t_max, counts) for estimate in estimators]
-
-    reference = np.array(rates())
+    reference = np.array([estimate(slice(None)) for estimate in estimators])
     joint_curve = pws_information_curve(joint_path)
+    joint_se_t, joint_se = pws_standard_error_curve(joint_path)
     single_curves = [
         pws_information_curve(singles_dir / f"neuron_{neuron}" / "version_0" / "pws_convergence.json")
         for neuron in single_neurons
@@ -307,7 +343,7 @@ def plot_sensitivity(
     fig = plt.figure(figsize=(rhdt_mpl.TWO_COLUMN, 3.2), layout="tight")
     fig.get_layout_engine().set(rect=(0, 0, 1, 0.96))
     layout = fig.add_gridspec(2, 2)
-    ax_particles = fig.add_subplot(layout[:, 0])
+    ax_m = fig.add_subplot(layout[:, 0])
     ax_joint_duration = fig.add_subplot(layout[0, 1])
     ax_sum_duration = fig.add_subplot(layout[1, 1], sharex=ax_joint_duration)
     duration_axes = (ax_joint_duration, ax_sum_duration)
@@ -317,29 +353,35 @@ def plot_sensitivity(
         ("rhdt:colibri:sapphire", "s", f"Sum of {len(single_neurons)} single-neuron responses"),
     )):
         inverse_m = 1000 / np.array(grids[i])
-        finite_rates = [estimators[i](0.0, 4.0, slice(j, j + 1)) for j in range(len(grids[i]))]
+        finite_rates = [estimators[i](slice(j, j + 1)) for j in range(len(grids[i]))]
         delta = np.array(finite_rates) - reference[i]
         largest_counts = slice(-3, None)
         fit_x = np.array([0, inverse_m.max()])
         fit = np.polyfit(inverse_m[largest_counts], delta[largest_counts], 1)
-        ax_particles.plot(
+        ax_m.plot(
             fit_x, np.polyval(fit, fit_x),
             color=color, alpha=0.6, linewidth=0.55,
         )
-        ax_particles.plot(inverse_m, delta, marker, color=color, ms=4,
-                          label=rf"{name} ($\hat{{R}}^{{\mathrm{{ext}}}}_N={reference[i]:.1f}$ bits/s)")
-        ax_particles.plot(fit_x, fit_x * np.polyfit(inverse_m, delta, 1)[0],
-                          color=color, linewidth=1)
+        ax_m.plot(inverse_m, delta, marker, color=color, ms=4,
+                  label=rf"{name} ($\hat{{R}}^{{\mathrm{{ext}}}}_N={reference[i]:.1f}$ bits/s)")
+        ax_m.plot(fit_x, fit_x * np.polyfit(inverse_m, delta, 1)[0],
+                  color=color, linewidth=1)
         t, mi = (joint_curve, sum_curve)[i]
         visible = t >= min_duration - 1e-7
         duration_axes[i].plot(t[visible], mi[visible] / t[visible], color=color)
+        if i == 0:
+            vis_se = joint_se_t >= min_duration - 1e-7
+            rate_curve = mi[visible] / t[visible]
+            band = joint_se[vis_se] / joint_se_t[vis_se]
+            duration_axes[i].fill_between(t[visible], rate_curve - band, rate_curve + band,
+                                          color=color, alpha=0.2, linewidth=0)
         duration_axes[i].axhline(reference[i], color="0.35", linestyle="--", linewidth=0.9,
-                                zorder=1, label=r"$\hat{R}^{\mathrm{ext}}_N$")
+                                 zorder=1, label=r"$\hat{R}^{\mathrm{ext}}_N$ at $T=4$ s")
 
-    ax_particles.set_xlabel(r"$10^3/M$")
-    ax_particles.axhline(0, color="0.5", linestyle=":", linewidth=0.8, zorder=0)
-    ax_particles.set_ylabel(r"$\hat{R}_{N,M}-\hat{R}^{\mathrm{ext}}_N$ (bits/s)")
-    ax_particles.legend(
+    ax_m.set_xlabel(r"$10^3/M$")
+    ax_m.axhline(0, color="0.5", linestyle=":", linewidth=0.8, zorder=0)
+    ax_m.set_ylabel(r"$\hat{R}_{N,M}-\hat{R}^{\mathrm{ext}}_N$ (bits/s)")
+    ax_m.legend(
         handles=[
             Line2D([], [], color="0.35", linewidth=1, label=r"Fit to six $M$ values"),
             Line2D([], [], color="0.35", linewidth=0.55, alpha=0.6,
@@ -357,8 +399,8 @@ def plot_sensitivity(
         ax.yaxis.set_major_locator(ticker.MaxNLocator(nbins=4))
     lower, upper = ax_sum_duration.get_ylim()
     ax_sum_duration.set_ylim(top=upper + 0.08 * (upper - lower))
-    rhdt_mpl.panel_labels((ax_particles, ax_joint_duration, ax_sum_duration))
-    fig.legend(*ax_particles.get_legend_handles_labels(), loc="upper center", ncol=2, frameon=False)
+    rhdt_mpl.panel_labels((ax_m, ax_joint_duration, ax_sum_duration))
+    fig.legend(*ax_m.get_legend_handles_labels(), loc="upper center", ncol=2, frameon=False)
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out)
     plt.close(fig)
@@ -601,7 +643,7 @@ def main():
     opt_omega_0 = 2 * math.pi * opt_f0
     opt_tau = 1.0 / (2 * opt_zeta * opt_omega_0)
 
-    joint_rate = pws_lower_bound_rate(Path(args.pws_convergence))
+    joint_rate = pws_duration_rate(Path(args.pws_convergence))
 
     # ── Figure layout ──────────────────────────────────────────────────────────
     width, height = setup_plot_style()

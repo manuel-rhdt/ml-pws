@@ -1,31 +1,30 @@
 \begin{table*}[t]
 \centering
-\caption{Sensitivity of the recorded-response information rates in Fig.~2(c).
-The full particle-count grids are $M \in \{6000, 8000, 10000, 12000, 16000, 20000\}$ for the joint model
-and $M \in \{2000, 4000, 6000, 8000, 10000, 12000\}$ for each of the 50 single-neuron models.
-Ranges in the $M$ columns select the listed grid points between the endpoints, inclusive.
-Rows with multiple counts use a linear extrapolation to $1/M=0$ at each time point.
-All rates are slopes of linear fits over the indicated time windows.
-The single-neuron rates are fitted separately and then summed.
-Variation across rows measures sensitivity to fit choices. Entries are point estimates.}
+\caption{Sensitivity of the recorded-response information rates in Fig.~2(c) to the number of SMC trajectories $M$ and to the duration.
+The $M$ values are $\{6000, 8000, 10000, 12000, 16000, 20000\}$ for the joint model
+and $\{2000, 4000, 6000, 8000, 10000, 12000\}$ for each of the 50 single-neuron models.
+A range in the $M$ columns uses the listed values between its endpoints; several values are extrapolated linearly in $1/M$ at each duration.
+The single-neuron rates are computed separately and then summed. Durations $T$ and windows $t$ are in s; the single-neuron sweeps end at 3.99 s, so $T=4$ is evaluated at 3.99 s for them.
+The standard error of the joint rate at $T=4$ over the $N$ output trajectories is 0.15 bits/s (it assumes independent trajectories and one trained model).}
 \label{tab:figure2-sensitivity}
 \begin{tabular}{lcccrr}
 \toprule
- & & \multicolumn{2}{c}{Particle count $M$} & \multicolumn{2}{c}{Rate (bits/s)} \\
+ & & \multicolumn{2}{c}{$M$ values} & \multicolumn{2}{c}{Rate (bits/s)} \\
 \cmidrule(lr){3-4}\cmidrule(lr){5-6}
-Fit & Time window (s) & Joint & Single neuron & Joint & Sum of singles \\
+Estimate & Duration & Joint & Single neuron & Joint & Sum of singles \\
 \midrule
-Finite $M$ & $0< t\le 4$ & 6000 & 2000 & 7.645 & 53.180 \\
-Finite $M$ & $0< t\le 4$ & 20000 & 12000 & 7.336 & 52.923 \\
-Fig.~2(c) reference & $0< t\le 4$ & 6000--20000 & 2000--12000 & 7.204 & 52.873 \\
-Largest 5 counts & $0< t\le 4$ & 8000--20000 & 4000--12000 & 7.160 & 52.860 \\
-Largest 4 counts & $0< t\le 4$ & 10000--20000 & 6000--12000 & 7.134 & 52.862 \\
-Largest 3 counts & $0< t\le 4$ & 12000--20000 & 8000--12000 & 7.184 & 52.873 \\
-All counts & $0< t\le 1.5$ & 6000--20000 & 2000--12000 & 6.881 & 50.347 \\
-All counts & $0< t\le 2$ & 6000--20000 & 2000--12000 & 6.999 & 51.624 \\
-All counts & $0< t\le 3$ & 6000--20000 & 2000--12000 & 7.241 & 52.826 \\
-All counts & $0.5\le t\le 4$ & 6000--20000 & 2000--12000 & 7.244 & 53.246 \\
-All counts & $1\le t\le 4$ & 6000--20000 & 2000--12000 & 7.275 & 53.299 \\
+$\hat{I}_{N,M}(T)/T$ & $T=4$ & 6000 & 2000 & 7.72 & 51.78 \\
+$\hat{I}_{N,M}(T)/T$ & $T=4$ & 20000 & 12000 & 7.41 & 51.53 \\
+$\hat{I}^{\mathrm{ext}}_N(T)/T$ (Fig.~2(c)) & $T=4$ & 6000--20000 & 2000--12000 & 7.27 & 51.49 \\
+$\hat{I}^{\mathrm{ext}}_N(T)/T$, largest 5 $M$ & $T=4$ & 8000--20000 & 4000--12000 & 7.23 & 51.47 \\
+$\hat{I}^{\mathrm{ext}}_N(T)/T$, largest 4 $M$ & $T=4$ & 10000--20000 & 6000--12000 & 7.19 & 51.47 \\
+$\hat{I}^{\mathrm{ext}}_N(T)/T$, largest 3 $M$ & $T=4$ & 12000--20000 & 8000--12000 & 7.25 & 51.47 \\
+$\hat{I}^{\mathrm{ext}}_N(T)/T$ & $T=1.5$ & 6000--20000 & 2000--12000 & 7.09 & 47.64 \\
+$\hat{I}^{\mathrm{ext}}_N(T)/T$ & $T=2$ & 6000--20000 & 2000--12000 & 7.25 & 49.59 \\
+$\hat{I}^{\mathrm{ext}}_N(T)/T$ & $T=3$ & 6000--20000 & 2000--12000 & 7.28 & 50.71 \\
+Slope of $\hat{I}^{\mathrm{ext}}_N(t)$ & $0< t\le 4$ & 6000--20000 & 2000--12000 & 7.20 & 52.87 \\
+Slope of $\hat{I}^{\mathrm{ext}}_N(t)$ & $0.5\le t\le 4$ & 6000--20000 & 2000--12000 & 7.24 & 53.25 \\
+Slope of $\hat{I}^{\mathrm{ext}}_N(t)$ & $1\le t\le 4$ & 6000--20000 & 2000--12000 & 7.28 & 53.30 \\
 \bottomrule
 \end{tabular}
 \end{table*}
