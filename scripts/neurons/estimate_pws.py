@@ -47,8 +47,10 @@ def barrier():
         _comm.Barrier()
 
 
-def get_device():
+def get_device(device_arg: str | None = None):
     """Get the best available device (CUDA if available, else CPU)."""
+    if device_arg:
+        return torch.device(device_arg)
     if torch.cuda.is_available():
         return torch.device("cuda")
     return torch.device("cpu")
@@ -452,7 +454,7 @@ def process_model_generative(
     budget = config.get("pws_batch_budget", 64 * 4000)
     batch_size = max(1, min(64, budget // M))
     with torch.no_grad():
-        state = stimulus.initial_state(N)
+        state = stimulus.initial_state(N, device=device)
         s, _ = stimulus.propagate(state, T_total)   # (N, 1, T_total)
         x = model.net.sample(s[:, 0, :])             # (N, n_neurons, T_total)
         result = pws_estimate(likelihood, stimulus, s, x, M=M, batch_size=batch_size)
@@ -548,7 +550,7 @@ def process_model_generative_convergence(
     # 1/M line.
     torch.manual_seed(seed)
     with torch.no_grad():
-        state = stimulus.initial_state(N)
+        state = stimulus.initial_state(N, device=device)
         s, _ = stimulus.propagate(state, T_total)   # (N, 1, T_total)
         x = model.net.sample(s[:, 0, :])             # (N, n_neurons, T_total)
     t = torch.arange(T_total, dtype=torch.float32) / SAMPLE_RATE  # (T_total,) matches mi columns
@@ -698,6 +700,12 @@ if __name__ == "__main__":
              "'generative'/'generative-convergence' modes (default: config['pws_warmup'] "
              f"or {DEFAULT_PWS_WARMUP}). 0 reproduces the legacy cold/silent-start estimate.",
     )
+    parser.add_argument(
+        "--device",
+        type=str,
+        default=None,
+        help="Compute device: 'cuda', 'cuda:1', 'cpu', ... (default: cuda if available, else cpu)",
+    )
     args = parser.parse_args()
 
     if args.mode in ("generative", "generative-convergence"):
@@ -746,7 +754,7 @@ if __name__ == "__main__":
         else None
     )
 
-    device = get_device()
+    device = get_device(args.device)
     warmup = int(config.get("pws_warmup", DEFAULT_PWS_WARMUP))
 
     if rank == 0:
