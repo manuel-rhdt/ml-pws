@@ -47,8 +47,10 @@ def barrier():
         _comm.Barrier()
 
 
-def get_device():
+def get_device(device_arg: str | None = None):
     """Get the best available device (CUDA if available, else CPU)."""
+    if device_arg:
+        return torch.device(device_arg)
     if torch.cuda.is_available():
         return torch.device("cuda")
     return torch.device("cpu")
@@ -57,6 +59,7 @@ def get_device():
 from ml_pws.models.neuron_models import SpikeModel, StochasticHarmonicOscillator
 from ml_pws.models.arma_stimulus import SpectralARStimulus
 from ml_pws.mutual_information import pws_estimate, PoissonLikelihood
+from ml_pws.mutual_information.rates import NATS_TO_BITS
 from ml_pws.data.neuron_dataset import (
     load_train_val_datasets,
     collate_time_series,
@@ -451,7 +454,7 @@ def process_model_generative(
     budget = config.get("pws_batch_budget", 64 * 4000)
     batch_size = max(1, min(64, budget // M))
     with torch.no_grad():
-        state = stimulus.initial_state(N)
+        state = stimulus.initial_state(N, device=device)
         s, _ = stimulus.propagate(state, T_total)   # (N, 1, T_total)
         x = model.net.sample(s[:, 0, :])             # (N, n_neurons, T_total)
         result = pws_estimate(likelihood, stimulus, s, x, M=M, batch_size=batch_size)
@@ -547,7 +550,7 @@ def process_model_generative_convergence(
     # 1/M line.
     torch.manual_seed(seed)
     with torch.no_grad():
-        state = stimulus.initial_state(N)
+        state = stimulus.initial_state(N, device=device)
         s, _ = stimulus.propagate(state, T_total)   # (N, 1, T_total)
         x = model.net.sample(s[:, 0, :])             # (N, n_neurons, T_total)
     t = torch.arange(T_total, dtype=torch.float32) / SAMPLE_RATE  # (T_total,) matches mi columns
@@ -597,6 +600,8 @@ def process_model_generative_convergence(
             "optimal_stimulus": opt,
             "capacity_extrapolated": float(intercept),
             "capacity_extrapolated_std": float(np.median(sem_final)),
+            "capacity_extrapolated_units": "nats",
+            "capacity_extrapolated_rate_bits_per_s": float(intercept * NATS_TO_BITS / scored_t[-1]),
             "results": {str(M): merged[M] for M in m_sorted},
         }
         output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -695,6 +700,12 @@ if __name__ == "__main__":
              "'generative'/'generative-convergence' modes (default: config['pws_warmup'] "
              f"or {DEFAULT_PWS_WARMUP}). 0 reproduces the legacy cold/silent-start estimate.",
     )
+    parser.add_argument(
+        "--device",
+        type=str,
+        default=None,
+        help="Compute device: 'cuda', 'cuda:1', 'cpu', ... (default: cuda if available, else cpu)",
+    )
     args = parser.parse_args()
 
     if args.mode in ("generative", "generative-convergence"):
@@ -743,7 +754,7 @@ if __name__ == "__main__":
         else None
     )
 
-    device = get_device()
+    device = get_device(args.device)
     warmup = int(config.get("pws_warmup", DEFAULT_PWS_WARMUP))
 
     if rank == 0:

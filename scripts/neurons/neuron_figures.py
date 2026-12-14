@@ -18,6 +18,8 @@ import duckdb
 import matplotlib.pyplot as plt
 import numpy as np
 
+from ml_pws.mutual_information.rates import rate_at_duration
+
 
 def _pearson_r(a: np.ndarray, b: np.ndarray) -> float:
     a = a - a.mean()
@@ -55,9 +57,9 @@ def _split_half_correlations(
     return result
 
 
-def info_rate(t: np.ndarray, mi: np.ndarray, t_start: float = 0.5) -> float:
-    i1 = np.searchsorted(t, t_start)
-    return (mi[-1] - mi[i1]) / (t[-1] - t[i1])
+def info_rate(t: np.ndarray, mi: np.ndarray) -> float:
+    """Information rate in bit/s: I(T)/T at the end of the grid (shared ratio estimator)."""
+    return rate_at_duration(t, mi, float(np.asarray(t)[-1]))
 
 
 def main():
