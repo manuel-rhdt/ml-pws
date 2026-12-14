@@ -78,15 +78,22 @@ def rate_curve(t, I) -> tuple[np.ndarray, np.ndarray]:
 
 
 def rate_at_duration(t, I, T: float) -> float:
-    """Estimate at trajectory duration ``T``: ``I(T)/T`` on the nearest grid point."""
+    """Estimate at trajectory duration ``T``: ``I(T)/T`` on the nearest grid point.
+
+    ``T`` is snapped to the last grid point of a grid that ends slightly short of it
+    (the single-neuron sweeps end at 3.99 s, so ``T=4`` uses 3.99 s), which is the
+    convention the sensitivity table states.  A grid whose end is more than one step
+    short of ``T`` is an error, not a silent snap.
+    """
     t = np.asarray(t, dtype=float)
     I = np.asarray(I, dtype=float)
-    # The PWS grid is float32 (T=4 s ends at 3.99999976); allow one grid step of slack.
-    dt = float(np.min(np.diff(t))) if len(t) > 1 else 1.0
-    slack = max(1e-6, dt * 0.5)
-    if not (t.min() - slack <= T <= t.max() + slack):
-        raise ValueError(f"T={T} outside the PWS grid [{t.min():.3f}, {t.max():.3f}]")
     i = int(np.argmin(np.abs(t - T)))
+    dt = float(np.min(np.diff(t))) if len(t) > 1 else 1.0
+    # The PWS grid is float32 (T=4 s ends at 3.99999976) and single-neuron sweeps
+    # end one step short (3.99 s); allow up to one grid step of slack.
+    slack = max(1e-6, dt * (1 + 1e-6))
+    if abs(t[i] - T) > slack:
+        raise ValueError(f"T={T} outside the PWS grid [{t.min():.3f}, {t.max():.3f}]")
     return rate(t[i], I[i])
 
 

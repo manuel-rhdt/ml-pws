@@ -41,6 +41,13 @@ def test_rate_at_duration_picks_nearest_grid_point_and_accepts_float32_endpoint(
     assert rate_at_duration(t, I, 4.0) == pytest.approx(8.0 / 3.99999976)
 
 
+def test_rate_at_duration_snaps_a_grid_ending_one_step_short():
+    # Single-neuron sweeps end at 3.99 s (400 points); T=4 uses the last point.
+    t = np.linspace(0.0, 3.99, 400)
+    I = 2.0 * t
+    assert rate_at_duration(t, I, 4.0) == pytest.approx(2.0)
+
+
 def test_rate_at_duration_rejects_durations_outside_the_grid():
     t = np.array([0.0, 1.0, 2.0])
     with pytest.raises(ValueError):
