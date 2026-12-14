@@ -59,6 +59,20 @@ from train_models import ModelSpec
 log = logging.getLogger(__name__)
 
 
+def get_device(device_arg: str | None = None) -> torch.device:
+    """Resolve the compute device: explicit --device, else CUDA if available."""
+    if device_arg:
+        return torch.device(device_arg)
+    if torch.cuda.is_available():
+        return torch.device("cuda")
+    return torch.device("cpu")
+
+
+def _to_numpy(t: torch.Tensor) -> np.ndarray:
+    """CPU numpy view of a tensor (works for CUDA tensors too)."""
+    return t.detach().cpu().numpy()
+
+
 TAU = 50e-3  # 50 ms
 OMEGA_0 = 9.42  # rad/s, corresponding to 1.5 Hz
 SAMPLE_RATE = 100.0  # 10 ms sampling interval
@@ -82,7 +96,7 @@ def sho_poles(dt: float = 1 / SAMPLE_RATE):
 def normalized_power_spectrum_from_poles(
     poles: torch.Tensor, n_freqs: int = 512, dt: float = 1 / SAMPLE_RATE
 ):
-    system = scipy.signal.dlti([], poles.numpy(), 1, dt=dt)
+    system = scipy.signal.dlti([], _to_numpy(poles), 1, dt=dt)
 
     def spectrum(omega):
         _, h = system.freqresp(omega)
@@ -281,6 +295,7 @@ def run_gradient_optimization(args, spike_model, likelihood):
 
     # ── Initialise stimulus model ─────────────────────────────────────────────
     # Log-spaced band centres from 1 Hz to 10 Hz.
+    device = get_device(args.device)
     band_centers = np.geomspace(1.0, 10.0, args.n_bands).tolist()
     stimulus = SpectralARStimulus(
         band_centers_hz=band_centers,
@@ -288,7 +303,7 @@ def run_gradient_optimization(args, spike_model, likelihood):
         zeta_init=args.zeta_init,
         noise_std=1.0,
         optimize_freqs=True,
-    )
+    ).to(device)
 
     optimizer = torch.optim.Adam(stimulus.parameters(), lr=args.lr)
 
@@ -315,7 +330,7 @@ def run_gradient_optimization(args, spike_model, likelihood):
 
         # 1. Sample stimulus — fixed sample, no gradient through s itself.
         with torch.no_grad():
-            state = stimulus.initial_state(args.N)
+            state = stimulus.initial_state(args.N, device=device)
             s, _ = stimulus.propagate(state, args.T)  # (N, 1, T)
             x = spike_model.net.sample(s[:, 0, :])         # (N, n_neurons, T)
 
@@ -330,8 +345,8 @@ def run_gradient_optimization(args, spike_model, likelihood):
         )
         mi = result.mutual_information[:, -1]  # (N,) — detached
 
-        mi_traces.append(result.mutual_information.detach().mean(0).numpy())  # (T,)
-        ess_blocks.append(result.metrics.ess.detach().mean(0).numpy())        # (n_blocks,)
+        mi_traces.append(_to_numpy(result.mutual_information.mean(0)))  # (T,)
+        ess_blocks.append(_to_numpy(result.metrics.ess.mean(0)))        # (n_blocks,)
 
         # 4. REINFORCE (score × reward); direct gradient already accumulated above.
         # Subtract the per-step mean MI as a baseline: E[(MI - b) ∇log p] = E[MI ∇log p]
@@ -353,9 +368,9 @@ def run_gradient_optimization(args, spike_model, likelihood):
 
         mi_est = mi.mean().item()
         mi_history.append(mi_est)
-        powers = stimulus.band_powers.detach().numpy()
-        zeta   = stimulus.zeta.detach().numpy()
-        f0_hz  = (stimulus.omega0 / (2 * math.pi)).detach().numpy()
+        powers = _to_numpy(stimulus.band_powers)
+        zeta   = _to_numpy(stimulus.zeta)
+        f0_hz  = _to_numpy(stimulus.omega0 / (2 * math.pi))
         band_powers_list.append(powers.tolist())
         zeta_list.append(zeta.tolist())
         f0_hz_list.append(f0_hz.tolist())
@@ -388,6 +403,7 @@ def run_gp_optimization(args, spike_model, likelihood):
     """
     from skopt import gp_minimize
 
+    device = get_device(args.device)
     eps = 1e-2
     bounds = (
         [(eps, 10.0)] * args.n_bands +      # damping ratios
@@ -413,9 +429,9 @@ def run_gp_optimization(args, spike_model, likelihood):
             sample_rate=SAMPLE_RATE,
             zeta_init=zeta_vals.tolist(),
             noise_std=1.0,
-        )
+        ).to(device)
 
-        state = arma_stimulus.initial_state(args.N)
+        state = arma_stimulus.initial_state(args.N, device=device)
         s, _ = arma_stimulus.propagate(state, args.T)
         x = spike_model.net.sample(s[:, 0, :])
 
@@ -425,10 +441,10 @@ def run_gp_optimization(args, spike_model, likelihood):
         )
         mi = result.mutual_information[:, -1]
         mi_est = mi.mean().item()
-        mi_traces.append(result.mutual_information.detach().mean(0).numpy())  # (T,)
-        ess_blocks.append(result.metrics.ess.detach().mean(0).numpy())        # (n_blocks,)
+        mi_traces.append(_to_numpy(result.mutual_information.mean(0)))  # (T,)
+        ess_blocks.append(_to_numpy(result.metrics.ess.mean(0)))        # (n_blocks,)
         mi_var_list.append(mi.var().item())
-        powers = arma_stimulus.band_powers.detach().numpy()
+        powers = _to_numpy(arma_stimulus.band_powers)
         band_powers_list.append(powers.tolist())
         f0_hz_list.append(f0_hz_vals.tolist())
         log.info(
@@ -467,7 +483,7 @@ def run_gp_optimization(args, spike_model, likelihood):
 
     log.info("Best zeta: %s", np.round(best_zeta, 4))
     log.info("Best f0_hz: %s", np.round(best_f0_hz, 2))
-    log.info("Best band_powers: %s", np.round(best_arma.band_powers.detach().numpy(), 4))
+    log.info("Best band_powers: %s", np.round(_to_numpy(best_arma.band_powers), 4))
     log.info("Best MI estimate: %.4f nats (%.4f bits)", best_mi, best_mi / math.log(2))
     return best_arma, res, best_mi, mi_traces, ess_blocks, mi_var_list, band_powers_list, f0_hz_list
 
@@ -522,7 +538,9 @@ def process_model(spec: ModelSpec, args):
 
     # ── Load model ────────────────────────────────────────────────────────────
     log.info("Rank %d: Processing %s v%d from %s", get_rank(), spec.name, spec.version, ckpt_path)
-    spike_model = SpikeModel.load_from_checkpoint(ckpt_path)
+    device = get_device(args.device)
+    spike_model = SpikeModel.load_from_checkpoint(ckpt_path, map_location=device)
+    spike_model.to(device)
     spike_model.eval()
     assert isinstance(spike_model.net, (ConditionalSpikeCNN, FactorizedSpikeCNN))
     likelihood = PoissonLikelihood(spike_model.net)
@@ -596,7 +614,7 @@ def process_model(spec: ModelSpec, args):
     log.info("PWS diagnostics saved to %s", output_dir / "pws_diagnostics.json")
 
     log.info("Rank %d: Best MI estimate: %.4f nats (%.4f bits)", get_rank(), best_mi, best_mi / math.log(2))
-    log.info("Poles: %s", best_arma.poles().detach().numpy())
+    log.info("Poles: %s", _to_numpy(best_arma.poles()))
 
     # ── Plot poles ────────────────────────────────────────────────────────────
     best_poles = best_arma.poles().detach()
@@ -604,7 +622,7 @@ def process_model(spec: ModelSpec, args):
     ax.figure.savefig(str(output_dir / "poles.pdf"), dpi=150)
     plt.close(ax.figure)
 
-    ax = plot_poles(sho_poles().numpy(), dt=1 / SAMPLE_RATE)
+    ax = plot_poles(_to_numpy(sho_poles()), dt=1 / SAMPLE_RATE)
     ax.figure.savefig(str(output_dir / "poles_sho.pdf"), dpi=150)
     plt.close(ax.figure)
 
@@ -614,8 +632,8 @@ def process_model(spec: ModelSpec, args):
     # normalization needed: applying trapz-normalization would rescale to
     # ∫ S df_hz = 1, implying σ² = 2/fs ≈ 0.02 — wrong and incomparable to SHO.
     freqs_t, S_t = best_arma.psd(n_freqs=2048)
-    f_opt = (freqs_t * SAMPLE_RATE).numpy()
-    S_opt = S_t.detach().numpy()
+    f_opt = _to_numpy(freqs_t * SAMPLE_RATE)
+    S_opt = _to_numpy(S_t)
 
     pl.DataFrame({"freq_hz": f_opt, "S": S_opt}).write_csv(
         output_dir / "power_spectrum.csv"
@@ -759,6 +777,12 @@ def main():
         default=None,
         help="Only process models whose name contains this substring (e.g. 'neurons_range')",
     )
+    parser.add_argument(
+        "--device",
+        type=str,
+        default=None,
+        help="Compute device: 'cuda', 'cuda:1', 'cpu', ... (default: cuda if available, else cpu)",
+    )
     args = parser.parse_args()
 
     with open(args.config) as f:
@@ -786,6 +810,11 @@ def main():
             print(f"Model filter: '{args.model_filter}' ({len(models)} models matched)")
         print(f"Total models: {len(models)}")
         print(f"Method: {args.method}, N={args.N}, M={args.M}, T={args.T}")
+        dev = get_device(args.device)
+        print(f"Device: {dev}")
+        if dev.type == "cuda":
+            print(f"CUDA device: {torch.cuda.get_device_name(dev)}")
+            print(f"CUDA memory: {torch.cuda.get_device_properties(dev).total_memory / 1e9:.1f} GB")
 
     for spec in local_models:
         process_model(spec, args)
