@@ -16,7 +16,7 @@ B – Data-data vs model-data correlation scatter for the joint model, epoch 49.
 C – Box plot: information rates of single-neuron models, the joint model's 1/M -> 0
     extrapolated lower bound (pws_convergence.json), and channel capacity (the
     1/M -> 0 extrapolated rate at the best point of the zeta x f0 grid search,
-    pws_generative_convergence_grid_optimum.json).
+    pws_generative_convergence_T400_warmup50.json).
 D – Optimal-stimulus (best grid point) SHO power spectrum overlaid with the
     experimental SHO spectrum.
 
@@ -25,7 +25,7 @@ Usage:
         [--db models.duckdb] \\
         [--data data/barmovie0113extended.data] \\
         [--cc-grid-dir experiments/neurons/joint_neurons/version_22/channel_capacity_grid] \\
-        [--cc-sweep experiments/neurons/joint_neurons/version_22/pws_generative_convergence_grid_optimum.json] \\
+        [--cc-sweep experiments/neurons/joint_neurons/version_22/pws_generative_convergence_T400_warmup50.json] \\
         [--pws-convergence experiments/neurons/joint_neurons/version_22/pws_convergence.json] \\
         [--out reports/figures/figure2.png]
 """
@@ -150,7 +150,7 @@ def info_rate(t: np.ndarray, mi: np.ndarray, t_start: float = 0.5) -> float:
     return float((mi[-1] - mi[i1]) / (t[-1] - t[i1]))
 
 
-def capacity_extrapolated_rate(sweep_path: Path, T: float = 1.0) -> float:
+def capacity_extrapolated_rate(sweep_path: Path, T: float = 4.0) -> float:
     """1/M -> 0 extrapolated channel-capacity rate (bits/s) at the grid optimum.
 
     The grid search ranks stimuli with a single number of SMC trajectories M, whose estimate is biased
@@ -160,9 +160,10 @@ def capacity_extrapolated_rate(sweep_path: Path, T: float = 1.0) -> float:
     the extrapolated trajectory exactly as for every other rate in this figure: I_ext(T)/T
     at the duration T the sweep was run to.
 
-    The capacity sweep runs to T = 1 s (``--T 100``), not 4 s; the rate curve is flat
-    from T = 0.5 s on (36.73 bit/s at 0.5 s vs 36.73 at 1 s), so the horizon does not
-    affect the comparison with the T = 4 s recorded bars.
+    The default sweep (`pws_generative_convergence_T400_warmup50.json`) runs to T = 4 s
+    with a 50-step warm-up, so the capacity is defined exactly like the recorded-response
+    rates. The earlier 1 s sweep (`..._grid_optimum.json`) gives 36.73 bit/s at T = 1 s;
+    the rate curve is flat from 0.5 s on.
     """
     data = json.loads(sweep_path.read_text())
     m_values = np.asarray(data["M_values"], dtype=float)
@@ -603,7 +604,7 @@ def main():
              "the joint run whose pws_convergence.json the figure plots",
     )
     parser.add_argument(
-        "--cc-sweep", default="experiments/neurons/joint_neurons/version_22/pws_generative_convergence_grid_optimum.json",
+        "--cc-sweep", default="experiments/neurons/joint_neurons/version_22/pws_generative_convergence_T400_warmup50.json",
         help="M sweep at the grid optimum (channel-capacity-optimum-sweep); the capacity "
              "marker is its 1/M -> 0 extrapolated rate",
     )
