@@ -518,6 +518,8 @@ CC_GRID_DIR = experiments/neurons/joint_neurons/version_$(CC_VERSION)/channel_ca
 CC_OPTIMUM_SWEEP_STIMULUS ?= $(CC_GRID_DIR)/zeta_0.3728_f0_14.4286.json
 CC_OPTIMUM_SWEEP_M_VALUES ?= 2048 4096 8192 12288 16384 20480
 CC_OPTIMUM_SWEEP_JSON = experiments/neurons/joint_neurons/version_$(CC_VERSION)/pws_generative_convergence_grid_optimum.json
+# 4 s sweep (N=830, warmup 50, M=6000..20000, run on Modal GPUs) behind the Fig. 2(c) capacity marker.
+CC_CAPACITY_JSON = experiments/neurons/joint_neurons/version_$(CC_VERSION)/pws_generative_convergence_T400_warmup50.json
 
 CC_OPTIMUM_SWEEP_ARGS = --checkpoint $(JOINT_CKPT) \
 	--mode generative-convergence \
@@ -776,12 +778,12 @@ figure2-sensitivity-figure: models.duckdb $(CONVERGENCE_JSON)
 	  --joint-version $(CC_VERSION) \
 	  --sensitivity-figure reports/figures/neurons/figure2_sensitivity.pdf
 
-reports/figures/figure2.png: models.duckdb data/barmovie0113extended.data $(CC_OPTIMUM_SWEEP_JSON)
+reports/figures/figure2.png: models.duckdb data/barmovie0113extended.data $(CC_CAPACITY_JSON)
 	python scripts/neurons/figure2.py \
 	  --db models.duckdb \
 	  --data data/barmovie0113extended.data \
 	  --cc-grid-dir $(CC_GRID_DIR) \
-	  --cc-sweep $(CC_OPTIMUM_SWEEP_JSON) \
+	  --cc-sweep $(CC_CAPACITY_JSON) \
 	  --pws-convergence $(CONVERGENCE_JSON) \
 	  --joint-version $(CC_VERSION) \
 	  --out reports/figures/figure2.png
