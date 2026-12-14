@@ -762,6 +762,20 @@ reports/figures/ml-pws-diagram.png: scripts/ml-pws-diagram.svg
 
 figure2: reports/figures/figure2.png
 
+.PHONY: figure2-sensitivity-table figure2-sensitivity-figure
+figure2-sensitivity-table: models.duckdb $(CONVERGENCE_JSON)
+	python scripts/neurons/figure2.py \
+	  --pws-convergence $(CONVERGENCE_JSON) \
+	  --joint-version $(CC_VERSION) \
+	  --sensitivity-table reports/tables/figure2_sensitivity.tex
+
+# Install the figure style with pip install "rhdt-mpl[math] @ git+https://github.com/manuel-rhdt/rhdt-mpl".
+figure2-sensitivity-figure: models.duckdb $(CONVERGENCE_JSON)
+	python scripts/neurons/figure2.py \
+	  --pws-convergence $(CONVERGENCE_JSON) \
+	  --joint-version $(CC_VERSION) \
+	  --sensitivity-figure reports/figures/neurons/figure2_sensitivity.pdf
+
 reports/figures/figure2.png: models.duckdb data/barmovie0113extended.data $(CC_OPTIMUM_SWEEP_JSON)
 	python scripts/neurons/figure2.py \
 	  --db models.duckdb \
