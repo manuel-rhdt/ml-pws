@@ -1,8 +1,8 @@
 """SI figure: contrastive estimators with a recurrent critic vs. a feed-forward critic.
 
-    a  MI vs. alpha on the nonlinear model
-    b  MI vs. beta on the nonlinear model
-    c  MI vs. amount of training data on the latent-factor model
+    a  MI vs. alpha on the nonlinear model (Example 1)
+    b  MI vs. beta on the nonlinear model (Example 1)
+    c  MI vs. amount of training data on the latent-factor model (Example 2)
 
 Lines are medians over 10 seeds, bands 95% bootstrap confidence intervals of the median.
 Both critics are trained the same way (scripts/recurrent_critic.py: batch size 256, SMILE
@@ -26,6 +26,8 @@ import figure1 as f1
 E = Path("experiments")
 EST = {"InfoNCE": ("#2a78d6", "^"), "MINE": ("#1baf7a", "v"), "SMILE": ("#7b52ab", "<")}
 MLPWS = f1.ESTIMATOR_STYLES["ML-PWS"]["color"]
+# benchmark shown in each panel, numbered as in the paper
+EXAMPLES = ("Example 1", "Example 1", "Example 2")
 rng = np.random.default_rng(0)
 
 
@@ -104,9 +106,10 @@ def main():
     ax.set_ylim(-2, 18)
 
     axes[0].set_ylabel("MI (bit)")
-    for ax, label in zip(axes, "abc"):
+    for ax, label, example in zip(axes, "abc", EXAMPLES):
         ax.grid()
         ax.set_title(label, loc="left", fontweight="bold", fontsize=10)
+        ax.set_title(example, loc="center", fontsize=8)
 
     def key(label, **kw):
         return Line2D([], [], label=label, **kw)

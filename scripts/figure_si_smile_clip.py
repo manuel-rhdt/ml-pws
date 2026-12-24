@@ -1,8 +1,8 @@
 """SI figure: SMILE with the recurrent critic at different clip values tau.
 
-    a  MI vs. alpha on the nonlinear model
-    b  MI vs. beta on the nonlinear model
-    c  MI vs. amount of training data on the latent-factor model
+    a  MI vs. alpha on the nonlinear model (Example 1)
+    b  MI vs. beta on the nonlinear model (Example 1)
+    c  MI vs. amount of training data on the latent-factor model (Example 2)
 
 The same trained critics (checkpoint selected on the Jensen-Shannon loss, which does not
 depend on tau) are evaluated at each tau; see scripts/evaluate_smile_clip*.py.  Lines are
@@ -25,6 +25,8 @@ E = Path("experiments")
 # tau key in the results file -> (legend label, marker)
 TAUS = {"1.0": (r"$\tau = 1$", "o"), "3.0": (r"$\tau = 3$", "s"), "5.0": (r"$\tau = 5$", "<"),
         "10.0": (r"$\tau = 10$", "D"), "20.0": (r"$\tau = 20$", "v"), "inf": ("no clipping", "^")}
+# benchmark shown in each panel, numbered as in the paper
+EXAMPLES = ("Example 1", "Example 1", "Example 2")
 rng = np.random.default_rng(0)
 
 
@@ -93,8 +95,9 @@ def main():
     ax.set_xlabel("training data")
     ax.grid()
     axes[0].set_ylabel("MI (bit)")
-    for ax, label in zip(axes, "abc"):
+    for ax, label, example in zip(axes, "abc", EXAMPLES):
         ax.set_title(label, loc="left", fontweight="bold", fontsize=10)
+        ax.set_title(example, loc="center", fontsize=8)
     fig.legend(*axes[0].get_legend_handles_labels(), loc="outside lower center", ncols=4, frameon=False)
     args.out_dir.mkdir(parents=True, exist_ok=True)
     fig.savefig(args.out_dir / "si_smile_clip.pdf")
